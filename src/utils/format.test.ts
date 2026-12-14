@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, formatElapsed, formatTimestamp, renderFilename, truncateTaskName } from './format';
+import { formatDuration, formatElapsed, formatMinutes, formatTimestamp, renderFilename, truncateTaskName, yamlQuoted } from './format';
 
 describe('formatDuration', () => {
 	it('formats zero as 00:00:00', () => {
@@ -113,5 +113,49 @@ describe('renderFilename', () => {
 
 	it('leaves a template with no placeholders untouched', () => {
 		assert.equal(renderFilename('fixed-name', 'X'), 'fixed-name');
+	});
+});
+
+describe('formatMinutes', () => {
+	it('writes zero as a bare 0', () => {
+		assert.equal(formatMinutes(0), '0');
+	});
+
+	it('drops the trailing .0 on whole minutes', () => {
+		assert.equal(formatMinutes(18 * 60_000), '18');
+	});
+
+	it('keeps one decimal place', () => {
+		assert.equal(formatMinutes(42.5 * 60_000), '42.5');
+	});
+
+	it('rounds to the nearest tenth of a minute', () => {
+		assert.equal(formatMinutes(2.34 * 60_000), '2.3');
+		assert.equal(formatMinutes(2.36 * 60_000), '2.4');
+	});
+
+	it('shows a sub-tenth duration as 0 or 0.1', () => {
+		assert.equal(formatMinutes(1_000), '0');
+		assert.equal(formatMinutes(6_000), '0.1');
+	});
+});
+
+describe('yamlQuoted', () => {
+	it('wraps a plain value in double quotes', () => {
+		assert.equal(yamlQuoted('Review calendar'), '"Review calendar"');
+	});
+
+	it('quotes values with YAML-significant characters', () => {
+		assert.equal(yamlQuoted('[[Planning/Week plan]]'), '"[[Planning/Week plan]]"');
+		assert.equal(yamlQuoted('a: b #c'), '"a: b #c"');
+		assert.equal(yamlQuoted('- leading dash'), '"- leading dash"');
+	});
+
+	it('escapes embedded double quotes and backslashes', () => {
+		assert.equal(yamlQuoted('say "hi" \\ ok'), '"say \\"hi\\" \\\\ ok"');
+	});
+
+	it('leaves $ sequences untouched', () => {
+		assert.equal(yamlQuoted('cost $& $1'), '"cost $& $1"');
 	});
 });

@@ -180,8 +180,8 @@ describe('SessionManager — basic sequential timing', () => {
 		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \ntotal: \nlongest: \n---\n\n' +
-				'# Week Plan timing\n\nSource: [[Week Plan]]\n\n## In order\n\n- 00:00:05 - Two\n',
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
+				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 
 		clock.advance(3_000);
@@ -189,9 +189,8 @@ describe('SessionManager — basic sequential timing', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\ntotal: 00:00:08\nlongest: 00:00:05\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n' +
-				'Source: [[Week Plan]]\n\n' +
 				'## Slowest first\n\n' +
 				'- 00:00:05 - Two\n' +
 				'- 00:00:03 - Three\n' +
@@ -510,9 +509,8 @@ describe('SessionManager — reading view bar chart hint', () => {
 		const content = vault.findContent('Week Plan timing');
 		assert.equal(
 			content,
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\ntotal: 00:00:08\nlongest: 00:00:05\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n' +
-				'Source: [[Week Plan]]\n\n' +
 				'> [!tip] Switch to Reading view (📖 the book icon) to see each item as a bar chart.\n\n' +
 				'## Slowest first\n\n' +
 				'- 00:00:05 - Two\n' +
@@ -672,8 +670,8 @@ describe('SessionManager — pause and resume', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \ntotal: \nlongest: \n---\n\n' +
-				'# Week Plan timing\n\nSource: [[Week Plan]]\n\n## In order\n\n- 00:00:05 - Two\n',
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
+				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});
 
@@ -825,6 +823,7 @@ describe('SessionManager — two checklists started while one is running', () =>
 		const aContent = vault.findContent('Checklist A timing');
 		assert.ok(aContent?.includes('**Total:** 00:00:02 (stopped early)'));
 		assert.ok(!aContent?.includes('Three'), 'A never reached its last item');
+		assert.ok(aContent?.includes('\nstatus: stopped\n'), 'an auto-switched run is recorded as stopped');
 
 		// B keeps timing normally after the switch.
 		clock.advance(1_000);
@@ -1441,9 +1440,8 @@ describe('SessionManager — overwrite existing file setting', () => {
 		);
 		assert.equal(
 			content,
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:01\ntotal: 00:00:01\nlongest: 00:00:01\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:01\nstatus: completed\nsource: "[[Week Plan]]"\ntotal: 00:00:01\ntotal_minutes: 0\nlongest: 00:00:01\nlongest_minutes: 0\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n' +
-				'Source: [[Week Plan]]\n\n' +
 				'## Slowest first\n\n' +
 				'- 00:00:01 - Two\n' +
 				'\n**Total:** 00:00:01\n\n' +
@@ -1559,5 +1557,125 @@ describe('SessionManager — output path normalization', () => {
 			[...vault.files.keys()][0]?.startsWith('Timing Logs/'),
 			'the final output path must use the normalized folder',
 		);
+	});
+});
+
+describe('SessionManager — run note properties', () => {
+	let vault: FakeVault;
+	let clock: FakeClock;
+
+	beforeEach(() => {
+		vault = new FakeVault();
+		clock = new FakeClock();
+	});
+
+	// Starts the run on the first step, then checks off each following step
+	// after its gap. Fewer gaps than steps leaves the run unfinished.
+	async function runSteps(manager: SessionManager, file: TFile, steps: string[], gapsMs: number[]) {
+		const render = (checkedCount: number) =>
+			'#timed\n' + steps.map((text, i) => `- [${i < checkedCount ? 'x' : ' '}] ${text}\n`).join('');
+		await manager.handleFileContent(file, render(0));
+		await manager.handleFileContent(file, render(1));
+		for (const [i, gap] of gapsMs.entries()) {
+			clock.advance(gap);
+			await manager.handleFileContent(file, render(i + 2));
+		}
+	}
+
+	it('writes every property in order at creation, with status running and a quoted source link', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three'], [5_000]);
+
+		assert.equal(
+			vault.findContent('Week Plan timing'),
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
+				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
+		);
+	});
+
+	it('sets status to completed when the last step is checked off', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three'], [5_000, 3_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\nstatus: completed\n'), content);
+		assert.ok(!content?.includes('status: running'), content);
+	});
+
+	it('sets status to stopped on a manual stop', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three'], [5_000]);
+		await manager.stopActiveSession();
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\nstatus: stopped\n'), content);
+		assert.ok(!content?.includes('status: running'), content);
+	});
+
+	it('keeps status running, and the finish-only keys empty, for a run that is never finished', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three', 'Four'], [5_000, 3_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\nstatus: running\n'), content);
+		assert.ok(content?.includes('\ntotal_minutes: \n'), content);
+		assert.ok(content?.includes('\nlongest_item: \n'), content);
+	});
+
+	it('writes the source as a quoted wikilink property, and no Source line in the body', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Planning/Week plan.md'), ['Start', 'Two'], [5_000]);
+
+		const content = vault.findContent('Week plan timing');
+		assert.ok(content?.includes('\nsource: "[[Planning/Week plan]]"\n'), content);
+		assert.ok(!content?.includes('Source:'), content);
+	});
+
+	it('writes total_minutes and longest_minutes as numbers to one decimal place, next to the HH:MM:SS keys', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three'], [18 * 60_000, 24.5 * 60_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\ntotal: 00:42:30\n'), content);
+		assert.ok(content?.includes('\ntotal_minutes: 42.5\n'), content);
+		assert.ok(content?.includes('\nlongest: 00:24:30\n'), content);
+		assert.ok(content?.includes('\nlongest_minutes: 24.5\n'), content);
+	});
+
+	it('rounds the minute values to the nearest tenth', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two'], [2.36 * 60_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\ntotal_minutes: 2.4\n'), content);
+		assert.ok(content?.includes('\nlongest_minutes: 2.4\n'), content);
+	});
+
+	it('writes whole minute values without a trailing .0', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two'], [18 * 60_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\ntotal_minutes: 18\n'), content);
+		assert.ok(content?.includes('\nlongest_minutes: 18\n'), content);
+	});
+
+	it('picks the first-checked item as longest_item when two items tie for slowest', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three', 'Four'], [5_000, 3_000, 5_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\nlongest: 00:00:05\n'), content);
+		assert.ok(content?.includes('\nlongest_item: "Two"\n'), content);
+	});
+
+	it('writes longest_item as a double-quoted YAML string even when the item text has YAML-significant characters and $&', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		const item = 'Review: "quotes" $& [[Link]]';
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', item], [5_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\nlongest_item: "Review: \\"quotes\\" $& [[Link]]"\n'), content);
+		assert.ok(content?.includes(`- 00:00:05 - ${item}\n`), content);
 	});
 });

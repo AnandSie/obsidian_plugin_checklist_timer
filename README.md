@@ -77,12 +77,62 @@ Total: 00:11:58
 - Send updates: 00:01:03
 ```
 
+## Analyse with Dataview
+
+Each run note has frontmatter properties that Dataview can query directly, with
+no DataviewJS needed:
+
+| Property | Meaning |
+| --- | --- |
+| `start`, `end` | When the run started, and when its last step was checked off (UTC) |
+| `status` | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, or another checklist was started) |
+| `source` | Link to the checklist note that was timed |
+| `total`, `longest` | Total run time, and the slowest step's time, as `HH:MM:SS` |
+| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries |
+| `longest_item` | Text of the slowest step (on a tie, the one checked off first) |
+
+A note still at `status: running` from an earlier day is an abandoned run:
+Obsidian was closed or crashed while it was going. Those runs never finish, so
+their `total`, `longest` and `*_minutes` fields stay empty.
+
+Runs of one checklist over time:
+
+```dataview
+TABLE start, total_minutes, longest_item, status
+FROM "<folder>"
+WHERE source = [[Week Plan]]
+SORT start DESC
+```
+
+Which step is most often the slowest (completed runs only):
+
+```dataview
+TABLE length(rows) AS times
+FROM "<folder>"
+WHERE source = [[Week Plan]] AND status = "completed"
+GROUP BY longest_item
+SORT length(rows) DESC
+```
+
+Replace `<folder>` with your output folder, or drop the `FROM` line to search
+the whole vault. `source` is a link, so `source.file.name` gives just the
+checklist's file name, which is handy for grouping runs of several checklists.
+
 ## Scope
 
 Desktop only. Nested/indented checklist items aren't rolled up into their
 parent's time yet. There's no session persistence — if Obsidian closes or
 crashes mid-session, the in-progress timer is lost, but anything already
 timed and written to the note is safe.
+
+## Possible future features
+
+Not planned yet. Open or upvote an issue if you'd use one of these:
+
+- **Checklist kinds via a sub-tag**: `#timed/week` or `#timed/day` on the line
+  above a checklist, recorded on each run so you can group runs in Dataview
+  even when several checklists share one note, or when you copy the
+  checklist into a new note each time.
 
 ## Installation
 
