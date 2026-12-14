@@ -85,7 +85,7 @@ no DataviewJS needed:
 | Property | Meaning |
 | --- | --- |
 | `start`, `end` | When the run started, and when its last step was checked off (UTC) |
-| `status` | `running` while the run is going; then `completed` or `stopped` |
+| `status` | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, or another checklist was started) |
 | `source` | Link to the checklist note that was timed |
 | `total`, `longest` | Total run time, and the slowest step's time, as `HH:MM:SS` |
 | `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries |

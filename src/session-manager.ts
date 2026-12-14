@@ -17,8 +17,11 @@ import { EditorAccess, Notifier, NotifyOptions, VaultAccess } from './timer-port
 const FINISH_NOTICE_DURATION_MS = 10_000;
 
 // Replaces the whole line for one frontmatter key. `.*$` rather than an exact
-// "key: " match, so the line is still found if Obsidian has rewritten it (see
-// finishSession). The replacer is a function, not a string, so a `$` in the
+// "key: " match, so the line is still found if Obsidian has rewritten it: the
+// run note open in a pane's Properties panel (see autoOpenOutputNote /
+// EditorAccess) strips the trailing space from an empty `end: ` down to
+// `end:`, and an exact match would silently no-op, leaving a completed run
+// looking exactly like an abandoned one. The replacer is a function, not a string, so a `$` in the
 // value (an item's name, say) can't be read as a replacement pattern.
 function setFrontmatterLine(content: string, key: string, value: string): string {
 	return content.replace(new RegExp(`^${key}:.*$`, 'm'), () => `${key}: ${value}`);
@@ -524,7 +527,6 @@ export class SessionManager {
 			const slowestFirst = [...session.results].sort((a, b) => b.durationMs - a.durationMs);
 			const longestMs = slowestFirst[0]?.durationMs ?? 0;
 			const longestItem = slowestFirst[0]?.text ?? '';
-			const status = reason === 'completed' ? 'completed' : 'stopped';
 			const slowestFirstLines = slowestFirst
 				.map((result) => `- ${formatDuration(result.durationMs)} - ${result.text}`)
 				.join('\n');
@@ -537,13 +539,9 @@ export class SessionManager {
 				`**Total:** ${formatDuration(totalMs)}${suffix}`;
 			try {
 				await this.writeNoteContent(outputFile, (current) => {
-					// Each finish-only property is filled by replacing its whole line (see
-					// setFrontmatterLine). `.*` rather than an exact "key: " match, so the line is
-					// still found if Obsidian has rewritten it: e.g. the output note open in a
-					// pane's Properties panel (a real, documented case here, see
-					// autoOpenOutputNote/EditorAccess) strips the trailing space from an empty
-					// `end: ` down to `end:`. An exact match would silently no-op, leaving a
-					// *completed* run looking exactly like an abandoned one.
+					// Each finish-only property is filled by replacing its whole line; see
+					// setFrontmatterLine for why the match is `.*`. `status` is the finish
+					// reason itself: `completed`, or `stopped` (manual stop or auto-switch).
 					//
 					// `end` uses lastEventTime (the last check-off), not this.now() (the moment
 					// finishSession itself runs). For a natural completion those are the same instant,
@@ -553,7 +551,7 @@ export class SessionManager {
 					// `end - start` equal to `total`, which a Dataview query relies on.
 					const properties: [key: string, value: string][] = [
 						['end', formatTimestamp(session.lastEventTime - session.pausedMs)],
-						['status', status],
+						['status', reason],
 						['total', formatDuration(totalMs)],
 						['total_minutes', formatMinutes(totalMs)],
 						['longest', formatDuration(longestMs)],
@@ -561,9 +559,9 @@ export class SessionManager {
 						['longest_item', yamlQuoted(longestItem)],
 					];
 					const withFrontmatter = properties.reduce(
-							(text, [key, value]) => setFrontmatterLine(text, key, value),
-							current,
-						);
+						(text, [key, value]) => setFrontmatterLine(text, key, value),
+						current,
+					);
 					// Normally the summary goes *above* the incrementally-built
 					// "## In order" list (OUTPUT_NOTE_MARKER): that list can only
 					// ever be chronological (items are written as they're checked

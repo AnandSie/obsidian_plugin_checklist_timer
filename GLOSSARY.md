@@ -11,7 +11,8 @@ is checked off or the run is stopped. *Avoid*: session (that's the run while
 it is still in progress), activity.
 
 A run ends in one of three ways: **completed** (the last step was checked
-off), **stopped** (ended by hand before the last step), or **abandoned**
+off), **stopped** (ended before the last step, by hand or because another
+checklist was started), or **abandoned**
 (Obsidian closed or crashed while the run was going, so it never ended).
 
 **Run note** — the note a run produces, holding each step's time and the

@@ -143,7 +143,7 @@ rather than batching everything until the end:
   Dataview can query runs without DataviewJS: `start`, `end`, `status`,
   `source`, `total`, `total_minutes`, `longest`, `longest_minutes`,
   `longest_item`. `status` is `running` from creation, then becomes
-  `completed` (last step checked off) or `stopped` (manual stop); an abandoned
+  `completed` (last step checked off) or `stopped` (manual stop, or auto-switch to another checklist); an abandoned
   run stays `running`. `source` is a quoted `[[wikilink]]` to the checklist
   note, replacing the old `Source:` line in the body. `*_minutes` are plain
   numbers of minutes rounded to 0.1 (whole minutes write as `18`), so DQL can
@@ -410,7 +410,8 @@ identifying checklists) over inventing a new mechanism.
 - Nested/indented checklist time rollup.
 - Resuming a session after Obsidian restarts/crashes.
 - Table-based output format.
-- Dataview-friendly / CSV export output.
+- CSV export output, and per-step data across runs for Dataview (run-level
+  properties already exist — see "Output / data storage").
 - Configurable duration granularity (minutes-only, milliseconds).
 - Filename templates that integrate with existing note templates (e.g.
   Templater).

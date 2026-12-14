@@ -823,6 +823,7 @@ describe('SessionManager — two checklists started while one is running', () =>
 		const aContent = vault.findContent('Checklist A timing');
 		assert.ok(aContent?.includes('**Total:** 00:00:02 (stopped early)'));
 		assert.ok(!aContent?.includes('Three'), 'A never reached its last item');
+		assert.ok(aContent?.includes('\nstatus: stopped\n'), 'an auto-switched run is recorded as stopped');
 
 		// B keeps timing normally after the switch.
 		clock.advance(1_000);
