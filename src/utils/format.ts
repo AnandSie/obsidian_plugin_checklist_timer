@@ -81,3 +81,19 @@ export function renderFilename(template: string, title: string): string {
 	const date = new Date().toISOString().slice(0, 10);
 	return template.replace(/\{\{date\}\}/g, date).replace(/\{\{title\}\}/g, title);
 }
+
+// Minutes as a plain numeric YAML value (the `*_minutes` properties), so a
+// Dataview query can do arithmetic on them without DataviewJS. Rounded to one
+// decimal place; String() drops a trailing ".0", so whole minutes read "18".
+export function formatMinutes(ms: number): string {
+	// ms / 6000 is minutes * 10, so rounding then dividing by 10 gives tenths.
+	return String(Math.round(ms / 6_000) / 10);
+}
+
+// Always double-quoted so a value containing YAML-significant characters
+// (`:`, `#`, quotes, `[[links]]`, a leading `-`, ...) stays a plain string.
+// JSON string escaping is also a valid YAML double-quoted scalar, which is why
+// this is JSON.stringify rather than a hand-rolled escaper.
+export function yamlQuoted(value: string): string {
+	return JSON.stringify(value);
+}

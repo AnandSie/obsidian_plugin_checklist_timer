@@ -139,13 +139,21 @@ rather than batching everything until the end:
   user's existing Templater templates, is a future idea — not v1).
 - Content format (v1): a simple bulleted list of `duration - item name`,
   duration formatted as `HH:MM:SS`.
-- The note also carries normal Obsidian properties (YAML frontmatter):
-  `start`, `end`, `total`, `longest` — a first, small step toward the
-  Dataview-friendly direction described below, without waiting for the full
-  table/CSV rework. `start` is written the moment the note is created (on
+- The run note carries Obsidian properties (YAML frontmatter), shaped so
+  Dataview can query runs without DataviewJS: `start`, `end`, `status`,
+  `source`, `total`, `total_minutes`, `longest`, `longest_minutes`,
+  `longest_item`. `status` is `running` from creation, then becomes
+  `completed` (last step checked off) or `stopped` (manual stop); an abandoned
+  run stays `running`. `source` is a quoted `[[wikilink]]` to the checklist
+  note, replacing the old `Source:` line in the body. `*_minutes` are plain
+  numbers of minutes rounded to 0.1 (whole minutes write as `18`), so DQL can
+  do arithmetic without DataviewJS. `longest_item` is the slowest step's text,
+  always a double-quoted YAML string; on a tie it names the step checked off
+  first. `start` is written the moment the note is created (on
   the first timed item), since the session's actual start time is already
-  known by then. `end`/`total`/`longest` are declared at that same moment
-  too, but with **empty values** — they're not known until the session
+  known by then. `end`, `total`, `total_minutes`, `longest`, `longest_minutes` and
+  `longest_item` are declared at that same moment too, but with **empty
+  values** — they're not known until the session
   finishes, but pre-declaring the keys (rather than adding them only at the
   end) means the Properties panel shows a consistent shape from the note's
   first line onward, and a note left behind by a crash or an abandoned run
@@ -406,6 +414,15 @@ identifying checklists) over inventing a new mechanism.
 - Configurable duration granularity (minutes-only, milliseconds).
 - Filename templates that integrate with existing note templates (e.g.
   Templater).
+- A "kind" label per checklist via a nested tag (`#timed/week`,
+  `#timed/day`), written into the run note's properties, so runs can be
+  grouped for Dataview analysis when the source note alone can't tell them
+  apart — several timed checklists in one note, or a fresh copy of the
+  checklist each time (e.g. from a template into each weekly note). Nested
+  rather than `#timed-week` so Obsidian treats it as a child of `#timed`.
+  Already parses as a timed checklist today (the tag match is a substring
+  check); only the output side is missing. Grouping by the `source` property
+  covers the author's one-note-per-checklist setup, so this waits.
 
 ## Open design questions
 

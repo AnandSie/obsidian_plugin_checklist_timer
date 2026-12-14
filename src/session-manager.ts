@@ -6,7 +6,7 @@ import {
 	resolveStartIndex,
 	uncheckBlock,
 } from './utils/checklist';
-import { formatDuration, formatTimestamp, renderFilename } from './utils/format';
+import { formatDuration, formatMinutes, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
 import { OUTPUT_NOTE_MARKER } from './utils/duration-bars';
 import { ChecklistTimerSettings } from './settings-schema';
 import { EditorAccess, Notifier, NotifyOptions, VaultAccess } from './timer-port';
@@ -15,6 +15,14 @@ import { EditorAccess, Notifier, NotifyOptions, VaultAccess } from './timer-port
 // clickable CTA to open the result note, so give the user more time to
 // notice and click it.
 const FINISH_NOTICE_DURATION_MS = 10_000;
+
+// Replaces the whole line for one frontmatter key. `.*$` rather than an exact
+// "key: " match, so the line is still found if Obsidian has rewritten it (see
+// finishSession). The replacer is a function, not a string, so a `$` in the
+// value (an item's name, say) can't be read as a replacement pattern.
+function setFrontmatterLine(content: string, key: string, value: string): string {
+	return content.replace(new RegExp(`^${key}:.*$`, 'm'), () => `${key}: ${value}`);
+}
 
 interface TimedResult {
 	text: string;
@@ -411,7 +419,7 @@ export class SessionManager {
 		return this.normalizePath(rawPath);
 	}
 
-	// Vault-relative path (no extension) for the Obsidian [[wikilink]] back to
+	// Vault-relative path (no extension) for the `source` property's [[wikilink]] back to
 	// the checklist note that was timed — using the full path rather than just
 	// the title avoids resolving to the wrong note if another note elsewhere
 	// in the vault happens to share the same basename.
@@ -442,16 +450,17 @@ export class SessionManager {
 				const barChartHint = this.settings.showReadingViewBarChart
 					? '> [!tip] Switch to Reading view (📖 the book icon) to see each item as a bar chart.\n\n'
 					: '';
-				// end/total/longest are left empty here — they're not known until
-				// the session finishes (finishSession fills them in via the same
-				// writeNoteContent path as the footer). Pre-declaring them at
-				// creation time, rather than adding them only at the end, means
-				// Obsidian's Properties panel shows a consistent shape from the
-				// note's first line onward, and a note left behind by a crash or
-				// an abandoned run (see CLAUDE.md — no session-resume) reads
-				// correctly as "incomplete" instead of missing the fields outright.
-				const frontmatter = `---\nstart: ${formatTimestamp(session.startTime)}\nend: \ntotal: \nlongest: \n---\n\n`;
-				const header = `${frontmatter}# ${session.title} timing\n\nSource: [[${this.sourceLinkTarget(session)}]]\n\n${barChartHint}${OUTPUT_NOTE_MARKER}\n\n`;
+				// Everything after `start` is left empty (or `running`) here: the finish-only
+				// values are filled in by finishSession through the same writeNoteContent path
+				// as the footer. Pre-declaring every key at creation means the Properties panel
+				// shows a consistent shape from the first line on, and a note left by a crash or
+				// an abandoned run (see CLAUDE.md, no session-resume) reads as "running" rather
+				// than missing the fields. `source` is a quoted wikilink so Dataview can link it.
+				const source = yamlQuoted(`[[${this.sourceLinkTarget(session)}]]`);
+				const frontmatter =
+					`---\nstart: ${formatTimestamp(session.startTime)}\nend: \nstatus: running\n` +
+					`source: ${source}\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n`;
+				const header = `${frontmatter}# ${session.title} timing\n\n${barChartHint}${OUTPUT_NOTE_MARKER}\n\n`;
 				const existing = this.settings.overwriteExistingFile
 					? this.vault.getExistingFile(session.outputPath)
 					: null;
@@ -510,8 +519,12 @@ export class SessionManager {
 		if (outputFile) {
 			suffix = reason === 'stopped' ? ' (stopped early)' : '';
 			totalMs = session.results.reduce((sum, result) => sum + result.durationMs, 0);
+			// Array.sort is stable, so on a tie for slowest the step checked off first stays
+			// at the front, which is the one longest_item names. Keep it stable.
 			const slowestFirst = [...session.results].sort((a, b) => b.durationMs - a.durationMs);
 			const longestMs = slowestFirst[0]?.durationMs ?? 0;
+			const longestItem = slowestFirst[0]?.text ?? '';
+			const status = reason === 'completed' ? 'completed' : 'stopped';
 			const slowestFirstLines = slowestFirst
 				.map((result) => `- ${formatDuration(result.durationMs)} - ${result.text}`)
 				.join('\n');
@@ -524,34 +537,33 @@ export class SessionManager {
 				`**Total:** ${formatDuration(totalMs)}${suffix}`;
 			try {
 				await this.writeNoteContent(outputFile, (current) => {
-					const withFrontmatter = current
-						// `.*` (not an exact "key: " match) so this still finds the
-						// placeholder line even if Obsidian has rewritten the
-						// frontmatter in the meantime — e.g. the output note being
-						// open in a pane's Properties panel (a real, documented case
-						// here — see autoOpenOutputNote/EditorAccess) strips the
-						// trailing space from an empty `end: ` down to `end:`. An
-						// exact-match regex would silently no-op here, leaving the
-						// note looking exactly like an *abandoned* one even though
-						// the run completed normally.
-						//
-						// `end` uses lastEventTime (the last check-off), not
-						// this.now() (the moment finishSession itself runs) — for a
-						// natural completion the two are the same instant, but for a
-						// manual stop there can be an arbitrary idle gap between the
-						// last check-off and pressing stop. `pausedMs` is then
-						// subtracted so paused spans don't inflate it either: every
-						// item's recorded duration already excludes pause time, so
-						// `total` does too, and `end` has to match. Together this
-						// keeps `end - start` always equal to `total`, which is what
-						// a Dataview query computing session length from these
-						// properties would otherwise silently get wrong.
-						.replace(
-							/^end:.*$/m,
-							`end: ${formatTimestamp(session.lastEventTime - session.pausedMs)}`,
-						)
-						.replace(/^total:.*$/m, `total: ${formatDuration(totalMs)}`)
-						.replace(/^longest:.*$/m, `longest: ${formatDuration(longestMs)}`);
+					// Each finish-only property is filled by replacing its whole line (see
+					// setFrontmatterLine). `.*` rather than an exact "key: " match, so the line is
+					// still found if Obsidian has rewritten it: e.g. the output note open in a
+					// pane's Properties panel (a real, documented case here, see
+					// autoOpenOutputNote/EditorAccess) strips the trailing space from an empty
+					// `end: ` down to `end:`. An exact match would silently no-op, leaving a
+					// *completed* run looking exactly like an abandoned one.
+					//
+					// `end` uses lastEventTime (the last check-off), not this.now() (the moment
+					// finishSession itself runs). For a natural completion those are the same instant,
+					// but for a manual stop there can be an idle gap before the stop. `pausedMs` is
+					// subtracted so paused spans don't inflate it: item durations already exclude
+					// pause time, so `total` does too, and `end` has to match. Together that keeps
+					// `end - start` equal to `total`, which a Dataview query relies on.
+					const properties: [key: string, value: string][] = [
+						['end', formatTimestamp(session.lastEventTime - session.pausedMs)],
+						['status', status],
+						['total', formatDuration(totalMs)],
+						['total_minutes', formatMinutes(totalMs)],
+						['longest', formatDuration(longestMs)],
+						['longest_minutes', formatMinutes(longestMs)],
+						['longest_item', yamlQuoted(longestItem)],
+					];
+					const withFrontmatter = properties.reduce(
+							(text, [key, value]) => setFrontmatterLine(text, key, value),
+							current,
+						);
 					// Normally the summary goes *above* the incrementally-built
 					// "## In order" list (OUTPUT_NOTE_MARKER): that list can only
 					// ever be chronological (items are written as they're checked
