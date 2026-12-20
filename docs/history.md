@@ -1,0 +1,74 @@
+# Known issues and fixed bugs
+
+Read before touching check-off detection (`processBlock`) or any note write (`writeNoteContent`): these record failure modes that were hit for real.
+
+## Known issues / possible bugs (unconfirmed)
+
+- **Editing text *above* a running checklist, or splitting its block, detaches
+  the session.** The block is identified by `path#firstItemLine` (`blockKey`)
+  and `isSameBlock` compares `session.blockStartLine` to the freshly-parsed
+  line. Inserting/deleting lines above the `#timed` tag shifts that line, so
+  subsequent check-offs read as a *different* block — "not tracked" notices, or
+  checking the start item auto-switches and stops the run. A blank/paragraph/
+  indented line dropped mid-list splits the one block in two (only the top half
+  keeps the tag). Not yet addressed; the deliberate design call on the real fix
+  (identity-based item matching + a stable block anchor) is written up in
+  `BACKLOG.md`. *Within*-block structural edits are handled — see "Fixed" below.
+
+## Fixed
+
+- **Inserting/deleting a checklist item mid-run recorded phantom timings.**
+  Check-off detection in `processBlock` (session-manager.ts) was a purely
+  positional diff: slot N is "newly checked" iff its checked-boolean went
+  `false → true` since the previous parse, compared against `blockStateCache`.
+  That assumes the list is stable. Inserting, deleting, or renaming an item
+  anywhere above the first unchecked box shifts every slot below it, and the
+  diff then misreads the shift as a check-off — appending a bogus
+  `- HH:MM:SS - <item>` line to the output note and resetting the in-progress
+  item's clock (`lastEventTime`), so the real current item lost its accrued
+  time. (A premature `finishSession` / `resetOnCompletion` from this is *not*
+  reachable: the last slot always holds the still-unchecked last item, so it
+  never flips `false → true` by a shift alone — only a genuine check-off of the
+  last item finishes a run.) Safe cases that had to stay safe: appending items
+  at the end, deleting trailing/unchecked items, deleting the current item.
+  - **Fix**: `blockStateCache` now stores `{ checked, text }[]` instead of
+    `boolean[]`. Before running the diff, `processBlock` compares item *text* at
+    each shared slot; if any differs, the list moved under us, so it
+    re-baselines the cache (already done) and **skips detection for that
+    event** — plus a notice ("the checklist changed while timing; that edit
+    wasn't recorded, timing continues") when a session is active on the block.
+    A pure tail add/remove leaves every shared slot aligned and falls through to
+    the normal diff untouched. One accepted cost: a genuine check-off made in
+    the *same* editor event as a structural edit is skipped (rare — the user
+    re-ticks); a mid-run rename also trips the notice. Covered by
+    `SessionManager — checklist edited mid-run` in session-manager.test.ts.
+
+- **A note the plugin writes to could lose data if it's also open in an
+  editor.** Originally flagged for the output note: `appendItem`/
+  `finishSession` wrote via `vault.append()`/`vault.modify()` (a direct disk
+  write) on every check-off, and if that note was *also* open in a pane,
+  Obsidian's editor held its own in-memory copy that could later save back to
+  disk and silently clobber the plugin's direct writes (editor buffer stale
+  relative to the out-of-band write). The `resetOnCompletion` feature (see
+  Interaction model above) added a second, higher-probability instance of the
+  same bug class on the *source* checklist note, which is essentially
+  guaranteed to be open in an editor at reset time. Mirrors a related bug
+  that *was* confirmed and fixed earlier (see git log around 2026-08-22):
+  checking off items via the Checklist plugin's sidebar/Reading View writes
+  to the checklist note directly too, bypassing any open editor — fixed then
+  by also listening to `vault.on('modify')` instead of relying solely on
+  `editor-change`.
+  - **Fix**: both write paths now go through a single `SessionManager
+    .writeNoteContent()` helper (session-manager.ts) that checks — via a new
+    `EditorAccess` port (timer-port.ts) implemented in main.ts with
+    `workspace.iterateAllLeaves()` — whether the target note is open in any
+    pane. If so, it mutates that live `Editor`'s buffer directly
+    (`getValue()`/`setValue()`) instead of touching disk; only when no editor
+    is open does it fall back to `vault.read()` + `vault.modify()`. Unlike
+    the earlier assumption, this *is* coverable by the `node:test` suite —
+    `EditorAccess`/`OpenEditor` are narrow enough to fake (see
+    `FakeEditorAccess`/`FakeEditor` in session-manager.test.ts) without a
+    real Obsidian `Editor`/`MarkdownView`. Still worth a manual pass in the
+    dev vault (open the output note and/or a recurring checklist mid-session,
+    keep checking off items) since the real `workspace.iterateAllLeaves()`
+    wiring in main.ts itself isn't exercised by that test suite.
