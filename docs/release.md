@@ -1,0 +1,50 @@
+# Release process
+
+Learnings from publishing v1.0.0 onward. Read before any version bump or release.
+
+
+- **Version bump order matters.** `version-bump.mjs` (run via `npm run
+  version`) reads the *target* version from `process.env.npm_package_version`,
+  i.e. from `package.json`'s already-updated `version` field — it does not
+  take a version as an argument. So the sequence is: `npm version patch
+  --no-git-tag-version` (bumps `package.json`/`package-lock.json` without
+  creating a git tag) → `npm run version` (propagates that into
+  `manifest.json` and adds a `versions.json` entry) → commit.
+- **`versions.json` maps plugin version → `minAppVersion`, not version →
+  itself.** The template ships a placeholder (`"1.0.0": "1.0.0"`) that's easy
+  to leave un-audited. `version-bump.mjs` only *adds* a new entry for a new
+  version — it never corrects an existing one, so if `minAppVersion` changes
+  (e.g. a new Vault API bumps the floor), double check old entries by hand.
+- **The release tag must exactly match `manifest.json`'s `version` — no
+  leading `v`.** `.github/workflows/release.yml` triggers on any pushed tag
+  (`tags: '*'`), so the tag string itself is what becomes the release; it
+  doesn't cross-check against the manifest.
+- **The release workflow builds fresh in CI** (`npm ci && npm run build`), so
+  local build state never matters — but it also means CI needs the repo in a
+  state that actually builds cleanly.
+- **The workflow creates the release as a draft, on purpose.** Nothing is
+  public until it's published — a pushed tag alone does not make a version
+  installable. Once the draft's assets (`main.js`, `manifest.json`,
+  `styles.css`) are there, `gh release edit <version> --draft=false --latest
+  --notes "..."` publishes it with its release notes in one step.
+- **`manifest.json`'s `author` field is required**, not optional, per the
+  manifest schema — the sample template ships it blank. `authorUrl` and
+  `fundingUrl` are optional; omit them entirely rather than leaving an empty
+  string (we have no funding link, per "no monetization" in `docs/design.md`).
+- **The community-directory automated review returns warnings/recommendations
+  even on an accepted submission**, not just hard blockers. First round for
+  v1.0.0: a warning to adopt `getSettingDefinitions()` (implemented since —
+  see release history) and a recommendation to add a release description (set via
+  `gh release edit --notes`, see above).
+- **Every new release needs its own version bump**, even a docs-only change —
+  GitHub tags and Obsidian plugin versions must be unique per release.
+- **`getSettingDefinitions()` was implemented on `ChecklistTimerSettingTab`**
+  (src/settings.ts) alongside the existing imperative `display()`, not
+  instead of it — `manifest.json`'s `minAppVersion` (1.4.0) is below 1.13.0,
+  so `display()` stays as the fallback for older Obsidian while
+  `getSettingDefinitions()` takes over on 1.13.0+ ("dual support", per
+  `eslint-plugin-obsidianmd`'s own `no-deprecated-display` rule). Every
+  setting needs entries in **both** — `src/settings.test.ts` fails when one
+  is missing — and, since the declarative control types have
+  no `onChange` hook — any trim/default-fallback logic goes in the
+  `setControlValue()` override instead of inline.

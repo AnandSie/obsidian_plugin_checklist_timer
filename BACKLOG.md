@@ -1,13 +1,30 @@
-# Backlog — open design questions
+# Backlog
 
-Non-urgent design/architecture questions raised (often in code review) that
-didn't block a merge, but are worth someone deciding on deliberately rather
-than resolving silently in a later PR. Distinct from CLAUDE.md's "Backlog
-(explicitly not v1)" section, which is unbuilt *features*; this one is
-existing code whose shape is debatable.
+Two lists: unbuilt *features*, then open design questions about *existing*
+code — review feedback that didn't block a merge but deserves a deliberate
+decision rather than a silent resolve in a later PR.
 
-CLAUDE.md points here and asks Claude to check this file periodically —
-see its own note on that.
+## Unbuilt features (explicitly not v1)
+
+- Nested/indented checklist time rollup.
+- Resuming a session after Obsidian restarts/crashes.
+- Table-based output format.
+- CSV export output, and per-step data across runs for Dataview (run-level
+  properties already exist — see `docs/design.md`, "Output / data storage").
+- Configurable duration granularity (minutes-only, milliseconds).
+- Filename templates that integrate with existing note templates (e.g.
+  Templater).
+- A "kind" label per checklist via a nested tag (`#timed/week`,
+  `#timed/day`), written into the run note's properties, so runs can be
+  grouped for Dataview analysis when the source note alone can't tell them
+  apart — several timed checklists in one note, or a fresh copy of the
+  checklist each time (e.g. from a template into each weekly note). Nested
+  rather than `#timed-week` so Obsidian treats it as a child of `#timed`.
+  Already parses as a timed checklist today (the tag match is a substring
+  check); only the output side is missing. Grouping by the `source` property
+  covers the author's one-note-per-checklist setup, so this waits.
+
+# Open design questions
 
 ## NotifyOptions: generic options bag vs. a dedicated finish-only callback
 

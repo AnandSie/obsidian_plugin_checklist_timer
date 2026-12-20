@@ -50,7 +50,7 @@ interface ActiveSession {
 	// Kept in memory (in addition to being appended line-by-line) so the
 	// finish write can add a slowest-first summary. If Obsidian crashes
 	// before finish, this in-memory copy is lost, but the already-appended
-	// lines in the note are not — see CLAUDE.md.
+	// lines in the note are not — see docs/design.md.
 	results: TimedResult[];
 	// Snapshot of the block's items as of the last processed check-off (or
 	// session start), including their checked state — the source of truth
@@ -70,7 +70,7 @@ interface ActiveSession {
 	// Cumulative length of every *resolved* pause (each folded span, summed by
 	// applyPauseOffset). finishSession subtracts this from lastEventTime when
 	// writing the `end` frontmatter property, so `end - start` stays equal to
-	// `total` — the invariant the output-format section of CLAUDE.md relies on
+	// `total` — the invariant the output-format section of docs/design.md relies on
 	// — even across pauses. A still-open pause isn't counted (it lies after
 	// the last check-off, so it doesn't affect `end` anyway).
 	pausedMs: number;
@@ -88,7 +88,7 @@ export interface ActiveTask {
 	pausedAt: number | null;
 }
 
-// Tracks at most one running session across the whole vault (see CLAUDE.md:
+// Tracks at most one running session across the whole vault (see docs/design.md:
 // "only one timer active at a time"). The output note is written
 // incrementally, one item at a time, so progress survives even if the
 // checklist is never finished. Starting a second timed checklist while one
@@ -228,7 +228,7 @@ export class SessionManager {
 		this.blockStateCache.set(key, currentState);
 
 		// First time we've seen this block — don't fire on pre-existing checks
-		// (no session resume by design, see CLAUDE.md).
+		// (no session resume by design, see docs/design.md).
 		if (!previousState) return;
 
 		// Check-off detection is positional: slot N is "newly checked" iff it
@@ -457,7 +457,7 @@ export class SessionManager {
 				// values are filled in by finishSession through the same writeNoteContent path
 				// as the footer. Pre-declaring every key at creation means the Properties panel
 				// shows a consistent shape from the first line on, and a note left by a crash or
-				// an abandoned run (see CLAUDE.md, no session-resume) reads as "running" rather
+				// an abandoned run (see docs/design.md, no session-resume) reads as "running" rather
 				// than missing the fields. `source` is a quoted wikilink so Dataview can link it.
 				const source = yamlQuoted(`[[${this.sourceLinkTarget(session)}]]`);
 				const frontmatter =
@@ -472,7 +472,7 @@ export class SessionManager {
 					// appending to it, so any prior content is discarded. Still routed
 					// through writeNoteContent (not a raw vault.modify) so a same-path
 					// note already open in an editor is overwritten there too,
-					// consistent with every other write path — see CLAUDE.md. skipRead
+					// consistent with every other write path — see docs/history.md. skipRead
 					// avoids reading the very content this call is about to discard.
 					await this.writeNoteContent(existing, () => header + line, { skipRead: true });
 					session.outputFile = existing;

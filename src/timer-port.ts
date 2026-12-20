@@ -24,8 +24,8 @@ export interface VaultAccess {
 // pane has the target note open, writing through *that* editor keeps it as
 // the single source of truth; writing straight to disk instead (vault.modify)
 // risks the editor's own — possibly stale — buffer being saved back
-// afterwards and silently clobbering the write. See CLAUDE.md "Known
-// issues" for the concrete failure mode this exists to avoid.
+// afterwards and silently clobbering the write. See docs/history.md ("A note the plugin
+// writes to could lose data") for the concrete failure mode this avoids.
 export interface EditorAccess {
 	// Returns a handle for the editor currently displaying `path` in some
 	// pane, or null if the note isn't open anywhere.

@@ -104,7 +104,7 @@ export default class ChecklistTimerPlugin extends Plugin {
 
 		this.addSettingTab(new ChecklistTimerSettingTab(this.app, this));
 
-		// Reading view only (see CLAUDE.md/the bar chart brief) — this
+		// Reading view only (see docs/design.md/the bar chart brief) — this
 		// post-processor runs on Reading view's rendered HTML, a separate path
 		// from Live Preview/Source mode's CodeMirror editor, which this plugin
 		// deliberately does not touch for this feature (an earlier attempt at

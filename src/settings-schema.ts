@@ -6,12 +6,12 @@ import { TimeFormat } from './utils/format';
 // in settings.ts) does need real Obsidian classes and is not unit tested.
 export interface ChecklistTimerSettings {
 	// A checklist is timed when the line immediately above it contains this
-	// tag (same convention as the Checklist plugin). See CLAUDE.md.
+	// tag (same convention as the Checklist plugin). See docs/design.md.
 	timedTag: string;
 	// Within a timed checklist, whichever item's text contains this tag is
 	// the start item. If no item has it, the first item is the start item.
 	startTag: string;
-	// Only one session can run at a time (see CLAUDE.md). When true, starting
+	// Only one session can run at a time (see docs/design.md). When true, starting
 	// a second timed checklist while one is running automatically stops the
 	// first (saving whatever it had timed) and starts the new one. When
 	// false, the second checklist is blocked instead — its check-offs are

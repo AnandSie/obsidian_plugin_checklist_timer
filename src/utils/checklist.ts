@@ -10,7 +10,7 @@ export interface ChecklistBlock {
 	items: ChecklistItem[];
 }
 
-// Only top-level (non-indented) items are recognized in v1 — see CLAUDE.md.
+// Only top-level (non-indented) items are recognized in v1 — see docs/design.md.
 const CHECKLIST_LINE = /^-\s\[([ xX])\]\s*(.*)$/;
 
 export function parseChecklistBlocks(content: string): ChecklistBlock[] {
