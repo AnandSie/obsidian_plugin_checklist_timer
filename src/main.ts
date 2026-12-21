@@ -36,13 +36,16 @@ export default class ChecklistTimerPlugin extends Plugin {
 		await this.loadSettings();
 
 		// The active task timer, shown only while enabled in settings and a
-		// session is running. A click toggles pause/resume (see togglePause).
+		// session is running. A click toggles pause/resume via
+		// SessionManager.togglePause().
 		this.statusBarItemEl = this.addStatusBarItem();
 		this.statusBarItemEl.addClass('checklist-timer-active-task');
 		this.statusBarItemEl.addClass('mod-clickable');
 		this.statusBarItemEl.setAttribute('data-tooltip-position', 'top');
 		this.statusBarItemEl.hide();
-		this.registerDomEvent(this.statusBarItemEl, 'click', () => this.togglePause());
+		this.registerDomEvent(this.statusBarItemEl, 'click', () =>
+			this.sessionManager.togglePause(),
+		);
 
 		this.sessionManager = new SessionManager(
 			this.vaultAccess(),
@@ -283,18 +286,6 @@ export default class ChecklistTimerPlugin extends Plugin {
 			this.stopActiveTaskTicker();
 		} else {
 			this.startActiveTaskTicker();
-		}
-	}
-
-	// Status bar click: calls the same SessionManager methods the
-	// pause/resume commands call — it adds no pause logic of its own.
-	private togglePause() {
-		const task = this.sessionManager.getActiveTask();
-		if (!task) return;
-		if (task.pausedAt !== null) {
-			this.sessionManager.resumeSession();
-		} else {
-			this.sessionManager.pauseSession();
 		}
 	}
 

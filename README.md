@@ -1,17 +1,17 @@
 # Checklist Timer
 
-Times how long each item in a checklist takes, so you can see which steps
-in a recurring process — a weekly review, a deploy checklist, any process
-you run more than once — are actually eating the time.
+Times how long each item in a checklist takes, so you can see which steps in a
+recurring process — a weekly review, a deploy checklist, any process you run
+more than once — are actually eating the time.
 
-It's not a Pomodoro timer, and it's not an invoicing/billable-hours tool.
-It's a process-insight tool for repeatable checklists.
+It's not a Pomodoro timer, and it's not an invoicing/billable-hours tool. It's a
+process-insight tool for repeatable checklists.
 
 ## How it works
 
-Mark a checklist as timed with a tag on its own line directly above the
-list (default `#Timed`, configurable in settings — matched
-case-insensitively, so `#timed` works too):
+Mark a checklist as timed with a tag on its own line directly above the list
+(default `#Timed`, configurable in settings — matched case-insensitively, so
+`#timed` works too):
 
 ```
 #Timed
@@ -21,13 +21,13 @@ case-insensitively, so `#timed` works too):
 - [ ] Send updates
 ```
 
-Checking off the first item starts the clock. Each time you check off the
-next item, the time since the previous check-off is recorded against it,
-and timing continues automatically through the rest of the list.
+Checking off the first item starts the clock. Each time you check off the next
+item, the time since the previous check-off is recorded against it, and timing
+continues automatically through the rest of the list.
 
-Want a different item to be the starting point instead of the first one?
-Tag it with `#Start` (also configurable) anywhere in the list — items
-before it are simply not timed:
+Want a different item to be the starting point instead of the first one? Tag it
+with `#Start` (also configurable) anywhere in the list — items before it are
+simply not timed:
 
 ```
 #Timed
@@ -36,28 +36,32 @@ before it are simply not timed:
 - [ ] Next step
 ```
 
-A session ends when the last item is checked off, or you stop it manually
-via the ribbon icon or the "Stop active timer" command. The timing note is
-written incrementally as you go, so even an abandoned checklist keeps
-whatever was already timed. When a session ends, a summary sorted by
-duration (slowest first) is appended so the bottleneck is easy to spot.
+A session ends when the last item is checked off, or you stop it manually via
+the ribbon icon or the "Stop active timer" command. The timing note is written
+incrementally as you go, so even an abandoned checklist keeps whatever was
+already timed. When a session ends, a summary sorted by duration (slowest first)
+is appended so the bottleneck is easy to spot.
 
-If you need to step away mid-run, pause the timer: click the timer in the
-status bar (`⏱ Step: 00:04:12 – ⏸`), or run the "Pause active timer"
-command. Time spent paused isn't counted against the current step. Click
-again (`⏸ Step: 00:04:12 – ▶`), run "Resume active timer", or just check off
-the next step to carry on. Both commands can be bound to a hotkey in
-Obsidian's Hotkeys settings, or to a button with the Commander plugin.
+If you need to step away mid-run, pause the timer: click the timer in the status
+bar (`⏱ Step: 00:04:12 – ⏸`), or run the "Pause active timer" command. Time
+spent paused isn't counted against the current step. Click again
+(`⏸ Step: 00:04:12 – ▶`), run "Resume active timer", or just check off the next
+step to carry on. Both commands can be bound to a hotkey in Obsidian's Hotkeys
+settings, or to a button with the Commander plugin.
 
 Only one checklist can be timed at a time. If you start a second one while
-another is running, by default the first is stopped automatically (saving
-what it had timed) and the second starts — this is configurable.
+another is running, by default the first is stopped automatically (saving what
+it had timed) and the second starts — this is configurable.
 
 ## Settings
 
-- **Timed checklist tag** — marks a checklist as timed (default `#Timed`, matched case-insensitively).
-- **Start item tag** — marks the start item within a timed checklist (default `#Start`, matched case-insensitively).
-- **Auto-switch between checklists** — automatically stop-and-switch when a second timed checklist is started while one is running, instead of blocking it (default on).
+- **Timed checklist tag** — marks a checklist as timed (default `#Timed`,
+  matched case-insensitively).
+- **Start item tag** — marks the start item within a timed checklist (default
+  `#Start`, matched case-insensitively).
+- **Auto-switch between checklists** — automatically stop-and-switch when a
+  second timed checklist is started while one is running, instead of blocking it
+  (default on).
 - **Output folder** — where timing notes are saved (default: vault root).
 - **Filename template** — supports `{{date}}` and `{{title}}` placeholders.
 
@@ -84,14 +88,14 @@ Total: 00:11:58
 Each run note has frontmatter properties that Dataview can query directly, with
 no DataviewJS needed:
 
-| Property | Meaning |
-| --- | --- |
-| `start`, `end` | When the run started, and when its last step was checked off (UTC) |
-| `status` | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, or another checklist was started) |
-| `source` | Link to the checklist note that was timed |
-| `total`, `longest` | Total run time, and the slowest step's time, as `HH:MM:SS` |
-| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries |
-| `longest_item` | Text of the slowest step (on a tie, the one checked off first) |
+| Property                           | Meaning                                                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `start`, `end`                     | When the run started, and when its last step was checked off (UTC)                                                   |
+| `status`                           | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, or another checklist was started) |
+| `source`                           | Link to the checklist note that was timed                                                                            |
+| `total`, `longest`                 | Total run time, and the slowest step's time, as `HH:MM:SS`                                                           |
+| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries                       |
+| `longest_item`                     | Text of the slowest step (on a tie, the one checked off first)                                                       |
 
 A note still at `status: running` from an earlier day is an abandoned run:
 Obsidian was closed or crashed while it was going. Those runs never finish, so
@@ -124,17 +128,17 @@ checklist's file name, which is handy for grouping runs of several checklists.
 
 Desktop only. Nested/indented checklist items aren't rolled up into their
 parent's time yet. There's no session persistence — if Obsidian closes or
-crashes mid-session, the in-progress timer is lost, but anything already
-timed and written to the note is safe.
+crashes mid-session, the in-progress timer is lost, but anything already timed
+and written to the note is safe.
 
 ## Possible future features
 
 Not planned yet. Open or upvote an issue if you'd use one of these:
 
 - **Checklist kinds via a sub-tag**: `#timed/week` or `#timed/day` on the line
-  above a checklist, recorded on each run so you can group runs in Dataview
-  even when several checklists share one note, or when you copy the
-  checklist into a new note each time.
+  above a checklist, recorded on each run so you can group runs in Dataview even
+  when several checklists share one note, or when you copy the checklist into a
+  new note each time.
 
 ## Installation
 
@@ -144,14 +148,16 @@ Available from Obsidian's Community Plugins:
 2. Search for "Checklist Timer".
 3. Install, then enable it.
 
-To manually install a specific release instead (e.g. to try a version
-before it's landed in Community Plugins):
+To manually install a specific release instead (e.g. to try a version before
+it's landed in Community Plugins):
 
 1. Download `main.js` and `manifest.json` from the desired release at
    https://github.com/AnandSie/obsidian_plugin_checklist_timer/releases
-2. Create a folder named `checklist-timer` inside `<YourVault>/.obsidian/plugins/`.
+2. Create a folder named `checklist-timer` inside
+   `<YourVault>/.obsidian/plugins/`.
 3. Copy both files into that folder.
-4. Reload Obsidian and enable **Checklist Timer** under Settings → Community plugins.
+4. Reload Obsidian and enable **Checklist Timer** under Settings → Community
+   plugins.
 
 ## Development
 

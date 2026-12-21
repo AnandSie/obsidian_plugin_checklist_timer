@@ -198,6 +198,18 @@ export class SessionManager {
 		this.onStatusChange();
 	}
 
+	// Status bar click: resumes a paused run, pauses a running one, and does
+	// nothing (no notice) when no run is active.
+	togglePause() {
+		const session = this.activeSession;
+		if (!session) return;
+		if (session.pausedAt !== null) {
+			this.resumeSession();
+		} else {
+			this.pauseSession();
+		}
+	}
+
 	// Shifts lastEventTime forward by the just-ended paused span and clears
 	// the pause, so `now() - lastEventTime` continues to measure only active
 	// time. Called by resumeSession and by any check-off that lands while
