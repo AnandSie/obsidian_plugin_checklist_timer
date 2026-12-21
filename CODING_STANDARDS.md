@@ -1,7 +1,7 @@
 # Coding standards
 
-Review rules: apply every one to the diff. Mechanical rules live in ESLint,
-Prettier and the tests (`npm run lint`, `npm test`), not here.
+Review rules: apply every one to the diff. Run `npm run lint` and `npm test`
+first; what they enforce needs no review.
 
 First read `BACKLOG.md`'s "Settled review findings": those were decided, so
 leave them be.
@@ -13,7 +13,7 @@ leave them be.
   test that passes on both is a finding, even when the fix itself is right.
 - **Docs outside the diff.** When behaviour changes, search for every place that
   describes it (`README.md`, `docs/design.md`, code comments) and flag each one
-  the diff left stale. The README's example output is tested; its prose is not.
+  the diff left stale.
 - **`docs/design.md` says behaviour and why.** New text there states behaviour,
   the decision and its reason, and what was rejected. Function and variable
   names belong to the code, where they can't go stale.

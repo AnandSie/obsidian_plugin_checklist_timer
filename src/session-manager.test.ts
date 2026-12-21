@@ -2012,7 +2012,7 @@ describe('README example output', () => {
 			await manager.handleFileContent(file, render(checked));
 		}
 
-		const readme = readFileSync('README.md', 'utf8');
+		const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
 		const example = /## Example output\n[\s\S]*?```\n([\s\S]*?)```/.exec(readme)?.[1];
 		assert.ok(example, 'README.md has a fenced block under "## Example output"');
 		const body = vault.findContent('Week Plan timing')?.replace(/^---\n[\s\S]*?\n---\n\n/, '');
