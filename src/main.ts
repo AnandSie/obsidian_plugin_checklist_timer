@@ -151,8 +151,9 @@ export default class ChecklistTimerPlugin extends Plugin {
 			// items — an acceptable false-positive risk while this was opt-in,
 			// but not now that it renders for everyone by default. The plugin's
 			// own output notes also always carry a `longest:` frontmatter key,
-			// written the moment the note is created (blank until the session
-			// finishes — see session-manager.ts), which a stray note won't have.
+			// written the moment the note is created (filled in from the first
+			// check-off, or only at finish when updateSummaryEachStep is off — see
+			// session-manager.ts), which a stray note won't have.
 			if (!sectionInfo.text.includes(OUTPUT_NOTE_MARKER)) return;
 			if (!/^longest:/m.test(sectionInfo.text)) return;
 			this.renderDurationBars(el);

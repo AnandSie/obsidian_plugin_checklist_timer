@@ -148,6 +148,14 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 					key: 'autoOpenOutputNote',
 				},
 			},
+			{
+				name: 'Update summary after each step',
+				desc: "Keep the run note's totals, longest step and slowest-first list up to date after every step, so a run that never finishes still has them. Turn off to fill them in only when the run ends.",
+				control: {
+					type: 'toggle',
+					key: 'updateSummaryEachStep',
+				},
+			},
 		];
 	}
 
@@ -201,6 +209,9 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 				break;
 			case 'autoOpenOutputNote':
 				this.plugin.settings.autoOpenOutputNote = value as boolean;
+				break;
+			case 'updateSummaryEachStep':
+				this.plugin.settings.updateSummaryEachStep = value as boolean;
 				break;
 		}
 		return this.plugin.saveSettings();
@@ -406,6 +417,20 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.autoOpenOutputNote)
 					.onChange(async (value) => {
 						this.plugin.settings.autoOpenOutputNote = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName('Update summary after each step')
+			.setDesc(
+				"Keep the run note's totals, longest step and slowest-first list up to date after every step, so a run that never finishes still has them. Turn off to fill them in only when the run ends.",
+			)
+			.addToggle((toggle) =>
+				toggle
+					.setValue(this.plugin.settings.updateSummaryEachStep)
+					.onChange(async (value) => {
+						this.plugin.settings.updateSummaryEachStep = value;
 						await this.plugin.saveSettings();
 					}),
 			);

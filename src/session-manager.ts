@@ -7,8 +7,9 @@ import {
 	toggleStep,
 	uncheckBlock,
 } from './utils/checklist';
-import { formatDuration, formatMinutes, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
+import { formatDuration, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
 import { OUTPUT_NOTE_MARKER } from './utils/duration-bars';
+import { appendStepLine, applySummary, buildSummary, TimedResult } from './utils/summary';
 import { ChecklistTimerSettings } from './settings-schema';
 import { EditorAccess, Notifier, NotifyOptions, VaultAccess } from './timer-port';
 
@@ -17,23 +18,11 @@ import { EditorAccess, Notifier, NotifyOptions, VaultAccess } from './timer-port
 // notice and click it.
 const FINISH_NOTICE_DURATION_MS = 10_000;
 
-// Replaces the whole line for one frontmatter key. `.*$` rather than an exact
-// "key: " match, so the line is still found if Obsidian has rewritten it: the
-// run note open in a pane's Properties panel (see autoOpenOutputNote /
-// EditorAccess) strips the trailing space from an empty `end: ` down to
-// `end:`, and an exact match would silently no-op, leaving a completed run
-// looking exactly like an abandoned one. The replacer is a function, not a string, so a `$` in the
-// value (an item's name, say) can't be read as a replacement pattern.
-function setFrontmatterLine(content: string, key: string, value: string): string {
-	return content.replace(new RegExp(`^${key}:.*$`, 'm'), () => `${key}: ${value}`);
-}
-
-interface TimedResult {
-	// The step's position in its checklist, so the checklist sidebar can show
-	// the time next to the right step even when two steps share their text.
+// A recorded step, with its position in the checklist so the checklist
+// sidebar can show the time next to the right step even when two steps share
+// their text.
+interface IndexedResult extends TimedResult {
 	index: number;
-	text: string;
-	durationMs: number;
 }
 
 interface ActiveSession {
@@ -51,11 +40,12 @@ interface ActiveSession {
 	// null until the first item is timed — the output note is created lazily
 	// so a session with zero timed items leaves no stray file behind.
 	outputFile: TFile | null;
-	// Kept in memory (in addition to being appended line-by-line) so the
-	// finish write can add a slowest-first summary. If Obsidian crashes
-	// before finish, this in-memory copy is lost, but the already-appended
-	// lines in the note are not — see docs/design.md.
-	results: TimedResult[];
+	// Every step checked off so far, in check-off order. Kept in memory
+	// because the summary (slowest-first list, totals) is computed from it
+	// after each step and again at finish. If Obsidian crashes, this copy is
+	// lost, but the step lines already appended to the note are not — see
+	// docs/design.md.
+	results: IndexedResult[];
 	// Snapshot of the block's items as of the last processed check-off (or
 	// session start), including their checked state — the source of truth
 	// getActiveTask() reads from to find whichever item is currently
@@ -531,6 +521,18 @@ export class SessionManager {
 		return session.filePath.replace(/\.md$/, '');
 	}
 
+	// With updateSummaryEachStep on, refreshes the summary (body block and the
+	// five summary properties) from every step checked off so far. Returns the
+	// content unchanged when the setting is off, so the summary is then written
+	// only by finishSession.
+	private withStepSummary(content: string, results: readonly TimedResult[]): string {
+		if (!this.settings.updateSummaryEachStep) return content;
+		return applySummary(content, buildSummary(results));
+	}
+
+	// Appends one step's line and, if enabled, refreshes the summary in the same
+	// write. session.results already includes this step (handleItemChecked pushes
+	// before calling this), so the summary covers it.
 	private async appendItem(
 		session: ActiveSession,
 		text: string,
@@ -554,17 +556,20 @@ export class SessionManager {
 				const barChartHint = this.settings.showReadingViewBarChart
 					? '> [!tip] Switch to Reading view (📖 the book icon) to see each item as a bar chart.\n\n'
 					: '';
-				// Everything after `start` is left empty (or `running`) here: the finish-only
-				// values are filled in by finishSession through the same writeNoteContent path
-				// as the footer. Pre-declaring every key at creation means the Properties panel
-				// shows a consistent shape from the first line on, and a note left by a crash or
-				// an abandoned run (see docs/design.md, no session-resume) reads as "running" rather
-				// than missing the fields. `source` is a quoted wikilink so Dataview can link it.
+				// Every key is declared here, so the Properties panel has the same shape from
+				// the first line on, and a note left by a crash or abandoned run reads as
+				// "running" rather than missing fields. `end` and `status` stay empty/running
+				// until finishSession. The summary keys are empty here and filled by the first
+				// step's write (when updateSummaryEachStep is on). `source` is a quoted wikilink
+				// so Dataview can link it.
 				const source = yamlQuoted(`[[${this.sourceLinkTarget(session)}]]`);
 				const frontmatter =
 					`---\nstart: ${formatTimestamp(session.startTime)}\nend: \nstatus: running\n` +
 					`source: ${source}\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n`;
 				const header = `${frontmatter}# ${session.title} timing\n\n${barChartHint}${OUTPUT_NOTE_MARKER}\n\n`;
+				// The first write also carries the summary, when enabled, so a run that
+				// stops after one step already has its totals.
+				const firstWrite = this.withStepSummary(header + line, session.results);
 				const existing = this.settings.overwriteExistingFile
 					? this.vault.getExistingFile(session.outputPath)
 					: null;
@@ -575,13 +580,15 @@ export class SessionManager {
 					// note already open in an editor is overwritten there too,
 					// consistent with every other write path — see docs/history.md. skipRead
 					// avoids reading the very content this call is about to discard.
-					await this.writeNoteContent(existing, () => header + line, { skipRead: true });
+					await this.writeNoteContent(existing, () => firstWrite, { skipRead: true });
 					session.outputFile = existing;
 				} else {
-					session.outputFile = await this.vault.create(session.outputPath, header + line);
+					session.outputFile = await this.vault.create(session.outputPath, firstWrite);
 				}
 			} else {
-				await this.writeNoteContent(session.outputFile, (current) => current + line);
+				await this.writeNoteContent(session.outputFile, (current) =>
+					this.withStepSummary(appendStepLine(current, line), session.results),
+				);
 			}
 			return true;
 		} catch (err) {
@@ -622,26 +629,12 @@ export class SessionManager {
 		let footerErrorMessage: string | null = null;
 		if (outputFile) {
 			suffix = reason === 'stopped' ? ' (stopped early)' : '';
-			totalMs = session.results.reduce((sum, result) => sum + result.durationMs, 0);
-			// Array.sort is stable, so on a tie for slowest the step checked off first stays
-			// at the front, which is the one longest_item names. Keep it stable.
-			const slowestFirst = [...session.results].sort((a, b) => b.durationMs - a.durationMs);
-			const longestMs = slowestFirst[0]?.durationMs ?? 0;
-			const longestItem = slowestFirst[0]?.text ?? '';
-			const slowestFirstLines = slowestFirst
-				.map((result) => `- ${formatDuration(result.durationMs)} - ${result.text}`)
-				.join('\n');
-			// `## Slowest first` list + the `**Total:**` line — the bottleneck
-			// view this plugin exists to surface. A `$` in an item's text is
-			// safe here: it's only ever concatenated, never used as a
-			// replacement string.
-			const summaryBlock =
-				`## Slowest first\n\n${slowestFirstLines}\n\n` +
-				`**Total:** ${formatDuration(totalMs)}${suffix}`;
+			const summary = buildSummary(session.results);
+			totalMs = summary.totalMs;
 			try {
 				await this.writeNoteContent(outputFile, (current) => {
-					// Each finish-only property is filled by replacing its whole line; see
-					// setFrontmatterLine for why the match is `.*`. `status` is the finish
+					// Each property is filled by replacing its whole line; see
+					// setFrontmatterLine (utils/summary.ts) for why the match is `.*`. `status` is the finish
 					// reason itself: `completed`, or `stopped` (manual stop or auto-switch).
 					//
 					// `end` uses lastEventTime (the last check-off), not this.now() (the moment
@@ -650,34 +643,15 @@ export class SessionManager {
 					// subtracted so paused spans don't inflate it: item durations already exclude
 					// pause time, so `total` does too, and `end` has to match. Together that keeps
 					// `end - start` equal to `total`, which a Dataview query relies on.
-					const properties: [key: string, value: string][] = [
+					//
+					// The summary properties and body block get their final values here. With
+					// updateSummaryEachStep on they were already refreshed after the last step.
+					// Properties and the summary block are written together by applySummary, the same
+					// helper the per-step writes use, so the final values replace the last step's.
+					return applySummary(current, summary, [
 						['end', formatTimestamp(session.lastEventTime - session.pausedMs)],
 						['status', reason],
-						['total', formatDuration(totalMs)],
-						['total_minutes', formatMinutes(totalMs)],
-						['longest', formatDuration(longestMs)],
-						['longest_minutes', formatMinutes(longestMs)],
-						['longest_item', yamlQuoted(longestItem)],
-					];
-					const withFrontmatter = properties.reduce(
-						(text, [key, value]) => setFrontmatterLine(text, key, value),
-						current,
-					);
-					// Normally the summary goes *above* the incrementally-built
-					// "## In order" list (OUTPUT_NOTE_MARKER): that list can only
-					// ever be chronological (items are written as they're checked
-					// off), so leading with the slowest-first view is what the
-					// reader sees on opening the note, without scrolling past the
-					// raw run. But if the marker isn't in the body — a user
-					// renamed the heading in an open pane, another plugin
-					// restructured the note, a future change to the constant — a
-					// plain `.replace` would no-op and silently drop the Total
-					// line and the bottleneck view while the run still reports as
-					// finished. Fall back to appending so the summary is always
-					// written somewhere.
-					return withFrontmatter.includes(OUTPUT_NOTE_MARKER)
-						? withFrontmatter.replace(OUTPUT_NOTE_MARKER, () => `${summaryBlock}\n\n${OUTPUT_NOTE_MARKER}`)
-						: `${withFrontmatter}\n${summaryBlock}\n`;
+					]);
 				});
 			} catch (err) {
 				footerErrorMessage = String(err);

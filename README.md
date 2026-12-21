@@ -39,8 +39,10 @@ simply not timed:
 A session ends when the last item is checked off, or you stop it manually from
 the checklist sidebar or with the "Stop active timer" command. The timing note
 is written incrementally as you go, so even an abandoned checklist keeps
-whatever was already timed. When a session ends, a summary sorted by duration
-(slowest first) is appended so the bottleneck is easy to spot.
+whatever was already timed. A summary sorted by duration (slowest first), with
+the total, sits above the step list so the bottleneck is easy to spot. It is
+kept up to date after every step (see "Update summary after each step" under
+Settings), so an abandoned checklist has it too.
 
 If you need to step away mid-run, pause the timer: click the timer in the status
 bar (`⏱ Step: 00:04:12 – ⏸`), or run the "Pause active timer" command. Time
@@ -86,25 +88,33 @@ it had timed) and the second starts — this is configurable.
 - **Auto-switch between checklists** — automatically stop-and-switch when a
   second timed checklist is started while one is running, instead of blocking it
   (default on).
+- **Update summary after each step** — keep the note's totals and slowest-first
+  list up to date after every step, so an abandoned run still has them (default
+  on). Turn it off to fill them in only when the run ends.
 - **Output folder** — where timing notes are saved (default: vault root).
 - **Filename template** — supports `{{date}}` and `{{title}}` placeholders.
 
 ## Example output
 
+With the bar chart on (the default), the plugin also writes a tip under the
+title pointing at Reading view; it's left out here.
+
 ```
-# Checklist timing — Week Plan
+# Week Plan timing
 
-- Review calendar: 00:02:14
-- Draft priorities: 00:08:41
-- Send updates: 00:01:03
+## Slowest first
 
-Total: 00:11:58
+- 00:08:41 - Draft priorities
+- 00:02:14 - Review calendar
+- 00:01:03 - Send updates
 
-## Sorted by duration (slowest first)
+**Total:** 00:11:58
 
-- Draft priorities: 00:08:41
-- Review calendar: 00:02:14
-- Send updates: 00:01:03
+## In order
+
+- 00:02:14 - Review calendar
+- 00:08:41 - Draft priorities
+- 00:01:03 - Send updates
 ```
 
 ## Analyse with Dataview
@@ -123,7 +133,10 @@ no DataviewJS needed:
 
 A note still at `status: running` from an earlier day is an abandoned run:
 Obsidian was closed or crashed while it was going. Those runs never finish, so
-their `total`, `longest` and `*_minutes` fields stay empty.
+`end` stays empty. With "Update summary after each step" on (the default), their
+`total`, `longest` and `*_minutes` hold the steps checked off so far, which is
+partial. With it off they stay empty. So when summing or averaging runs, filter
+on `status`, e.g. `WHERE status = "completed"`.
 
 Runs of one checklist over time:
 
