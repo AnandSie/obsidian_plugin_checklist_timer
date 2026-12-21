@@ -67,6 +67,15 @@ export function truncateTaskName(
 	return `${codePoints.slice(0, maxLength - 1).join('')}…`;
 }
 
+// Status bar text: the left icon says what is happening (⏱ running, ⏸ paused),
+// the right icon says what a click does (⏸ to pause, ▶ to resume). See
+// docs/design.md, "Interaction model".
+export function formatStatusBar(name: string, elapsed: string, paused: boolean): string {
+	const state = paused ? '⏸' : '⏱';
+	const action = paused ? '▶' : '⏸';
+	return `${state} ${truncateTaskName(name)}: ${elapsed} – ${action}`;
+}
+
 // Timestamp for the output note's frontmatter (`start`/`end`), formatted as
 // YYYY-MM-DDTHH:mm:ss. New properties default to Obsidian's plain Text type,
 // so this doesn't get its own date picker automatically — a user wanting

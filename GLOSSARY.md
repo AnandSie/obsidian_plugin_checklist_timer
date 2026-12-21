@@ -15,5 +15,9 @@ off), **stopped** (ended before the last step, by hand or because another
 checklist was started), or **abandoned**
 (Obsidian closed or crashed while the run was going, so it never ended).
 
+**Pause** — a stretch within a run, started and ended by hand, during which
+no step builds up time. A run can have any number of pauses; a pause is not a
+way for a run to end. Checking off the next step while paused ends the pause.
+
 **Run note** — the note a run produces, holding each step's time and the
 run's totals. One run, one run note.

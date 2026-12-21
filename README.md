@@ -42,10 +42,12 @@ written incrementally as you go, so even an abandoned checklist keeps
 whatever was already timed. When a session ends, a summary sorted by
 duration (slowest first) is appended so the bottleneck is easy to spot.
 
-If you need to step away mid-run, the "Pause active timer" and "Resume
-active timer" commands freeze the clock for the current item — time spent
-paused isn't counted against it. Checking off the next item resumes
-automatically.
+If you need to step away mid-run, pause the timer: click the timer in the
+status bar (`⏱ Step: 00:04:12 – ⏸`), or run the "Pause active timer"
+command. Time spent paused isn't counted against the current step. Click
+again (`⏸ Step: 00:04:12 – ▶`), run "Resume active timer", or just check off
+the next step to carry on. Both commands can be bound to a hotkey in
+Obsidian's Hotkeys settings, or to a button with the Commander plugin.
 
 Only one checklist can be timed at a time. If you start a second one while
 another is running, by default the first is stopped automatically (saving

@@ -69,25 +69,36 @@ mechanism should feel familiar rather than inventing something new.
   while blocked, not just the first, so this can't fail silently.
 - A session ends either when the last item in the checklist is checked, or via
   a manual stop action in the UI.
-- A running session can be **paused** and **resumed** (commands only, no UI
-  affordance in v1) — for stepping away mid-run without that gap being charged
-  to the in-progress item. Pause just records `pausedAt` on the in-memory
-  session; resume folds the paused span out by shifting `lastEventTime`
-  forward by `now - pausedAt` (`applyPauseOffset`, session-manager.ts), so
-  `now - lastEventTime` keeps measuring only active time. Checking off the
-  next item while still paused is an implicit resume (same fold), so a user
-  who forgets to resume isn't penalised. Pause state is purely in-memory,
-  like the rest of the session — a crash mid-pause loses it, consistent with
-  "no session-state persistence" above. Only the currently-accumulating item
-  is affected; already-recorded items and the finish `Total` (summed from
-  those records) never see the pause. The `end` frontmatter property is kept
-  in step: `applyPauseOffset` also accumulates each resolved pause into
-  `session.pausedMs`, which `finishSession` subtracts from `lastEventTime`
-  when writing `end`, so the `end - start == total` invariant the
-  output-format section relies on holds across pauses too. The status bar
-  (`showActiveTaskTimer`) freezes its elapsed readout, swaps ⏱ for ⏸, and
-  stops its per-second ticker while paused (restarted on resume) — via a new
-  `pausedAt` field on `getActiveTask()`'s `ActiveTask`.
+- A running session can be **paused** and **resumed** — for stepping away
+  mid-run without that gap being charged to the in-progress item. Two ways in:
+  the Pause/Resume commands (bindable to a hotkey or a Commander button, so no
+  dedicated button of our own), and clicking the status bar timer, which calls
+  the same SessionManager methods as the commands. The status bar reads
+  `<state> <step>: <time> – <action>`: `⏱ … – ⏸` while running, `⏸ … – ▶`
+  while paused. The left icon is what is happening, the right icon is what a
+  click does, with a tooltip ("Pause timer" / "Resume timer"). The step name
+  is still cut to 20 characters so the action icon always shows. The click
+  comes with the existing `showActiveTaskTimer` setting; there is no separate
+  setting. The pause notice says how to resume (the Resume command, or
+  checking off the next step). Not recorded in the run note: pauses leave no
+  trace there, since the goal is time per step, not wall-clock span. Pause
+  just records `pausedAt` on the in-memory session; resume folds the paused
+  span out by shifting `lastEventTime` forward by `now - pausedAt`
+  (`applyPauseOffset`, session-manager.ts), so `now - lastEventTime` keeps
+  measuring only active time. Checking off the next item while still paused is
+  an implicit resume (same fold), so a user who forgets to resume isn't
+  penalised. Pause state is purely in-memory, like the rest of the session — a
+  crash mid-pause loses it, consistent with "no session-state persistence"
+  above. Only the currently-accumulating item is affected; already-recorded
+  items and the finish `Total` (summed from those records) never see the
+  pause. The `end` frontmatter property is kept in step: `applyPauseOffset`
+  also accumulates each resolved pause into `session.pausedMs`, which
+  `finishSession` subtracts from `lastEventTime` when writing `end`, so the
+  `end - start == total` invariant the output-format section relies on holds
+  across pauses too. The status bar (`showActiveTaskTimer`) freezes its
+  elapsed readout, swaps ⏱ for ⏸ (and the action icon ⏸ for ▶), and stops its
+  per-second ticker while paused (restarted on resume), reading the `pausedAt`
+  field on `getActiveTask()`'s `ActiveTask`.
 - When a session ends by reaching the **last item** (not a manual stop), every
   item in the block is automatically unchecked again — a `resetOnCompletion`
   setting, **default on** — so a recurring checklist (e.g. a weekly review
@@ -288,3 +299,17 @@ review/planning is assumed to happen at a desk, not on mobile.
 and plugins rather than a walled-off silo. When in doubt, prefer the
 convention an existing well-known Obsidian plugin already uses (e.g. tags for
 identifying checklists) over inventing a new mechanism.
+
+## Review decisions
+
+Findings an earlier code review raised that were left as they are on purpose.
+
+- Status bar pause toggle (`togglePause`) lives in `main.ts`, not
+  `SessionManager`: it is a three-line UI wrapper over existing methods, which
+  is what the spec asked for.
+- ⏸ shows in both states (action icon while running, state icon while paused):
+  agreed layout, left icon is state, right icon is the click's action.
+- `data-tooltip-position="top"` was not asked for: it only places the
+  requested tooltip.
+- `formatStatusBar` branches on `paused` twice (state and action icon):
+  clearer than a lookup table for two values.
