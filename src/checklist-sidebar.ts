@@ -180,29 +180,54 @@ export class ChecklistSidebarView extends ItemView {
 		this.syncTicker();
 	}
 
+	// The run card at the top: note, current step with its running time, how
+	// far along the run is, and pause/resume and stop.
 	private renderHeader(): void {
 		const header = this.contentEl.querySelector<HTMLElement>('.checklist-timer-sidebar-header');
 		if (!header) return;
 		header.empty();
+		this.headerTimeEl = null;
 		const run = this.host.sessionManager.getActiveRun();
 		if (!run) {
 			header.hide();
 			return;
 		}
 		header.show();
-		const title = this.notes.find((note) => note.path === run.filePath)?.title ?? run.filePath;
 		const paused = run.pausedAt !== null;
-		header.createSpan({
-			cls: 'checklist-timer-sidebar-run',
-			text: `${paused ? '⏸' : '⏱'} ${title}`,
-		});
-		this.headerButton(header, paused ? 'play' : 'pause', paused ? 'Resume timer' : 'Pause timer', () =>
+		header.toggleClass('is-paused', paused);
+		const title = this.notes.find((note) => note.path === run.filePath)?.title ?? run.filePath;
+		const steps =
+			this.model()
+				.find((group) => group.hasRun)
+				?.checklists.find((checklist) => checklist.startLine === run.blockStartLine)?.steps ?? [];
+		const current = steps.find((step) => step.live);
+
+		const top = header.createDiv({ cls: 'checklist-timer-run-top' });
+		setIcon(top.createSpan({ cls: 'checklist-timer-run-icon' }), paused ? 'pause' : 'timer');
+		top.createSpan({ cls: 'checklist-timer-run-title', text: paused ? `${title} · paused` : title });
+		const buttons = top.createDiv({ cls: 'checklist-timer-run-buttons' });
+		this.headerButton(buttons, paused ? 'play' : 'pause', paused ? 'Resume timer' : 'Pause timer', () =>
 			this.host.sessionManager.togglePause(),
 		);
-		this.headerButton(header, 'square', 'Stop timer', () => {
+		this.headerButton(buttons, 'square', 'Stop timer', () => {
 			void this.host.sessionManager.stopActiveSession();
 		});
+
+		const body = header.createDiv({ cls: 'checklist-timer-run-body' });
+		body.createDiv({ cls: 'checklist-timer-run-step', text: current?.text ?? '' });
+		this.headerTimeEl = body.createDiv({ cls: 'checklist-timer-run-time', text: current?.time ?? '' });
+
+		if (steps.length > 0) {
+			const done = steps.filter((step) => step.checked).length;
+			const progress = header.createDiv({ cls: 'checklist-timer-run-progress' });
+			const track = progress.createDiv({ cls: 'checklist-timer-run-track' });
+			track.createDiv({ cls: 'checklist-timer-run-fill' }).style.width = `${Math.round((done / steps.length) * 100)}%`;
+			progress.createSpan({ cls: 'checklist-timer-run-count', text: `${done} of ${steps.length}` });
+		}
 	}
+
+	// The running time in the run card, updated by the tick.
+	private headerTimeEl: HTMLElement | null = null;
 
 	private headerButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
 		const button = parent.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': label } });
@@ -218,7 +243,12 @@ export class ChecklistSidebarView extends ItemView {
 		if (group.hasRun) groupEl.addClass('has-run');
 		const heading = groupEl.createDiv({ cls: 'checklist-timer-group-title' });
 		if (group.hasRun) setIcon(heading.createSpan({ cls: 'checklist-timer-group-icon' }), 'timer');
-		heading.createSpan({ text: group.title });
+		heading.createSpan({ cls: 'checklist-timer-group-name', text: group.title });
+		const open = group.checklists.reduce(
+			(count, checklist) => count + checklist.steps.filter((step) => !step.checked).length,
+			0,
+		);
+		heading.createSpan({ cls: 'checklist-timer-group-count', text: String(open) });
 
 		for (const checklist of group.checklists) {
 			const listEl = groupEl.createDiv({ cls: 'checklist-timer-list' });
@@ -237,6 +267,7 @@ export class ChecklistSidebarView extends ItemView {
 	): Promise<void> {
 		const row = listEl.createDiv({ cls: 'checklist-timer-step' });
 		if (step.checked) row.addClass('is-checked');
+		row.toggleClass('is-current', step.live);
 
 		const box = row.createEl('input', { type: 'checkbox', cls: 'task-list-item-checkbox' });
 		box.checked = step.checked;
@@ -307,6 +338,8 @@ export class ChecklistSidebarView extends ItemView {
 					if (!cell) continue;
 					cell.setText(step.time ?? '');
 					cell.toggleClass('is-live', step.live);
+					cell.parentElement?.toggleClass('is-current', step.live);
+					if (step.live) this.headerTimeEl?.setText(step.time ?? '');
 				}
 			}
 		}

@@ -19,38 +19,154 @@
 	border-radius: inherit;
 }
 
-/* Checklist sidebar (checklist-sidebar.ts) */
-.checklist-timer-sidebar-header {
-	display: flex;
-	align-items: center;
-	gap: var(--size-4-1);
-	padding-bottom: var(--size-4-2);
-	margin-bottom: var(--size-4-2);
-	border-bottom: 1px solid var(--background-modifier-border);
+/* Checklist sidebar (checklist-sidebar.ts). Roomier than the Checklist
+   plugin's: larger rows and checkboxes, a card per checklist, the current
+   step tinted, and a run card on top. Theme variables only, so it follows
+   light/dark and accent colours. */
+.checklist-timer-sidebar {
+	--ct-radius: var(--radius-l, 10px);
+	--ct-row-radius: var(--radius-m, 8px);
+	padding: var(--size-4-3) var(--size-4-3) var(--size-4-8);
+	font-size: var(--font-ui-medium);
 }
 
-.checklist-timer-sidebar-run {
-	flex: 1;
+/* Run card */
+.checklist-timer-sidebar-header {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	padding: var(--size-4-3) var(--size-4-4) var(--size-4-4);
+	margin-bottom: var(--size-4-5);
+	border-radius: var(--ct-radius);
+	background:
+		linear-gradient(rgba(var(--interactive-accent-rgb), 0.14), rgba(var(--interactive-accent-rgb), 0.06)),
+		var(--background-primary);
+	border: 1px solid rgba(var(--interactive-accent-rgb), 0.35);
+	box-shadow: var(--shadow-s);
+}
+
+.checklist-timer-sidebar-header.is-paused {
+	background: var(--background-secondary);
+	border-color: var(--background-modifier-border);
+}
+
+.checklist-timer-run-top {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
 	font-weight: var(--font-semibold);
+	letter-spacing: 0.02em;
+}
+
+.checklist-timer-run-icon {
+	display: flex;
+	color: var(--text-accent);
+}
+
+.checklist-timer-run-title {
+	flex: 1;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.checklist-timer-sidebar-empty {
+.checklist-timer-run-buttons {
+	display: flex;
+	gap: var(--size-4-1);
+}
+
+.checklist-timer-run-buttons .clickable-icon {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	justify-content: center;
+	border-radius: 50%;
+	background-color: var(--background-modifier-hover);
+}
+
+.checklist-timer-run-buttons .clickable-icon:hover {
+	background-color: var(--background-modifier-active-hover);
+}
+
+.checklist-timer-run-body {
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-3);
+	margin-top: var(--size-4-2);
+}
+
+.checklist-timer-run-step {
+	flex: 1;
+	min-width: 0;
+	font-size: var(--font-ui-large);
+	font-weight: var(--font-semibold);
+	color: var(--text-normal);
+	overflow-wrap: anywhere;
+}
+
+.checklist-timer-run-time {
+	flex: none;
+	font-size: 1.6em;
+	font-weight: var(--font-bold);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-accent);
+}
+
+.checklist-timer-sidebar-header.is-paused .checklist-timer-run-time {
 	color: var(--text-muted);
 }
 
+.checklist-timer-run-progress {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-2);
+	margin-top: var(--size-4-3);
+}
+
+.checklist-timer-run-track {
+	flex: 1;
+	height: 6px;
+	border-radius: 3px;
+	background-color: var(--background-modifier-border);
+	overflow: hidden;
+}
+
+.checklist-timer-run-fill {
+	height: 100%;
+	border-radius: inherit;
+	background-color: var(--interactive-accent);
+	transition: width 300ms ease;
+}
+
+.checklist-timer-run-count {
+	flex: none;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.checklist-timer-sidebar-empty {
+	padding: var(--size-4-6) var(--size-4-2);
+	text-align: center;
+	color: var(--text-muted);
+}
+
+/* Note groups */
 .checklist-timer-group {
-	margin-bottom: var(--size-4-4);
+	margin-bottom: var(--size-4-6);
 }
 
 .checklist-timer-group-title {
 	display: flex;
 	align-items: center;
-	gap: var(--size-4-1);
-	font-weight: var(--font-semibold);
-	margin-bottom: var(--size-4-1);
+	gap: var(--size-4-2);
+	padding: 0 var(--size-4-1) var(--size-4-2);
+	font-size: var(--font-ui-medium);
+	font-weight: var(--font-bold);
+	color: var(--text-normal);
 }
 
 .checklist-timer-group.has-run .checklist-timer-group-title {
@@ -61,20 +177,66 @@
 	display: flex;
 }
 
+.checklist-timer-group-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.checklist-timer-group-count {
+	flex: none;
+	min-width: 24px;
+	padding: 1px var(--size-4-2);
+	border-radius: 999px;
+	background-color: var(--background-modifier-hover);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-weight: var(--font-semibold);
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+/* One card per checklist */
+.checklist-timer-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	padding: var(--size-4-1);
+	border-radius: var(--ct-radius);
+	background-color: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
 .checklist-timer-list + .checklist-timer-list {
-	margin-top: var(--size-4-2);
+	margin-top: var(--size-4-3);
 }
 
 .checklist-timer-step {
 	display: flex;
 	align-items: flex-start;
-	gap: var(--size-4-2);
-	padding: var(--size-2-1) 0;
+	gap: var(--size-4-3);
+	padding: var(--size-4-2) var(--size-4-3);
+	border-radius: var(--ct-row-radius);
+	line-height: 1.45;
+	transition: background-color 120ms ease;
+}
+
+.checklist-timer-step:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.checklist-timer-step.is-current {
+	background-color: rgba(var(--interactive-accent-rgb), 0.12);
+	box-shadow: inset 3px 0 0 var(--interactive-accent);
 }
 
 .checklist-timer-step .task-list-item-checkbox {
 	flex: none;
-	margin: 0.2em 0 0 0;
+	width: 18px;
+	height: 18px;
+	margin: 0.15em 0 0 0;
 	cursor: pointer;
 }
 
@@ -85,17 +247,31 @@
 	overflow-wrap: anywhere;
 }
 
+.checklist-timer-step.is-current .checklist-timer-step-text {
+	font-weight: var(--font-semibold);
+}
+
 .checklist-timer-step.is-checked .checklist-timer-step-text {
-	color: var(--text-muted);
+	color: var(--text-faint);
 	text-decoration: line-through;
 }
 
 .checklist-timer-step-time {
 	flex: none;
-	color: var(--text-muted);
+	align-self: center;
+	font-size: var(--font-ui-small);
 	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+
+.checklist-timer-step-time:not(:empty) {
+	padding: 1px var(--size-4-2);
+	border-radius: 999px;
+	background-color: var(--background-modifier-hover);
 }
 
 .checklist-timer-step-time.is-live {
-	color: var(--text-accent);
+	background-color: var(--interactive-accent);
+	color: var(--text-on-accent);
+	font-weight: var(--font-semibold);
 }
