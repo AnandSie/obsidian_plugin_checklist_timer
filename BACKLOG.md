@@ -1,8 +1,8 @@
 # Backlog
 
-Two lists: unbuilt _features_, then open design questions about _existing_ code
-— review feedback that didn't block a merge but deserves a deliberate decision
-rather than a silent resolve in a later PR.
+Unbuilt _features_, upkeep chores, then open design questions about _existing_
+code — review feedback that didn't block a merge but deserves a deliberate
+decision rather than a silent resolve in a later PR.
 
 ## Unbuilt features (explicitly not v1)
 
@@ -23,6 +23,15 @@ rather than a silent resolve in a later PR.
   today (the tag match is a substring check); only the output side is missing.
   Grouping by the `source` property covers the author's one-note-per-checklist
   setup, so this waits.
+
+## Upkeep
+
+- Prune `docs/design.md` down to behaviour and the reasons behind it. Many
+  bullets restate the code (the pause/resume bullet names `applyPauseOffset`,
+  `pausedMs`, `lastEventTime`; parts of "Output / data storage" and "Bar chart
+  display" walk through function internals), so they go stale with every change.
+  Keep what the code can't say (behaviour, decision, reason, what was rejected);
+  drop names and step-by-step mechanics. From the retro on #34.
 
 # Open design questions
 
