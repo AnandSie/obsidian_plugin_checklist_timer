@@ -59,7 +59,7 @@ Read before touching check-off detection (`processBlock`) or any note write
   note directly too, bypassing any open editor — fixed then by also listening to
   `vault.on('modify')` instead of relying solely on `editor-change`.
   - **Fix**: both write paths now go through a single
-    `SessionManager .writeNoteContent()` helper (session-manager.ts) that checks
+    `SessionManager.writeNoteContent()` helper (session-manager.ts) that checks
     — via a new `EditorAccess` port (timer-port.ts) implemented in main.ts with
     `workspace.iterateAllLeaves()` — whether the target note is open in any
     pane. If so, it mutates that live `Editor`'s buffer directly
