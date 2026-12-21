@@ -69,9 +69,19 @@ mechanism should feel familiar rather than inventing something new.
   while blocked, not just the first, so this can't fail silently.
 - A session ends either when the last item in the checklist is checked, or via
   a manual stop action in the UI.
-- A running session can be **paused** and **resumed** (commands only, no UI
-  affordance in v1) — for stepping away mid-run without that gap being charged
-  to the in-progress item. Pause just records `pausedAt` on the in-memory
+- A running session can be **paused** and **resumed** — for stepping away
+  mid-run without that gap being charged to the in-progress item. Two ways
+  in: the Pause/Resume commands (bindable to a hotkey or a Commander button,
+  so no dedicated button of our own), and clicking the status bar timer,
+  which just calls the same command code. The status bar reads
+  `<state> <step>: <time> – <action>`: `⏱ … – ⏸` while running,
+  `⏸ … – ▶` while paused. The left icon is what is happening, the right icon
+  is what a click does, with a tooltip ("Pause timer" / "Resume timer"). The
+  step name is still cut to 20 characters so the action icon always shows.
+  The click comes with the existing `showActiveTaskTimer` setting; there is no
+  separate setting. The pause notice says how to resume (the Resume command,
+  or checking off the next step). Not recorded in the run note: pauses leave
+  no trace there, since the goal is time per step, not wall-clock span. Pause just records `pausedAt` on the in-memory
   session; resume folds the paused span out by shifting `lastEventTime`
   forward by `now - pausedAt` (`applyPauseOffset`, session-manager.ts), so
   `now - lastEventTime` keeps measuring only active time. Checking off the
@@ -85,8 +95,8 @@ mechanism should feel familiar rather than inventing something new.
   `session.pausedMs`, which `finishSession` subtracts from `lastEventTime`
   when writing `end`, so the `end - start == total` invariant the
   output-format section relies on holds across pauses too. The status bar
-  (`showActiveTaskTimer`) freezes its elapsed readout, swaps ⏱ for ⏸, and
-  stops its per-second ticker while paused (restarted on resume) — via a new
+  (`showActiveTaskTimer`) freezes its elapsed readout, swaps ⏱ for ⏸ (and
+  the action icon ⏸ for ▶), and stops its per-second ticker while paused (restarted on resume) — via a new
   `pausedAt` field on `getActiveTask()`'s `ActiveTask`.
 - When a session ends by reaching the **last item** (not a manual stop), every
   item in the block is automatically unchecked again — a `resetOnCompletion`

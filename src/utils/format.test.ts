@@ -1,6 +1,20 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, formatElapsed, formatMinutes, formatTimestamp, renderFilename, truncateTaskName, yamlQuoted } from './format';
+import { formatDuration, formatElapsed, formatMinutes, formatStatusBar, formatTimestamp, renderFilename, truncateTaskName, yamlQuoted } from './format';
+
+describe('formatStatusBar', () => {
+	it('shows the running icon and the pause action while running', () => {
+		assert.equal(formatStatusBar('Review calendar', '03:12', false), '⏱ Review calendar: 03:12 – ⏸');
+	});
+
+	it('shows the paused icon and the resume action while paused', () => {
+		assert.equal(formatStatusBar('Review calendar', '03:12', true), '⏸ Review calendar: 03:12 – ▶');
+	});
+
+	it('truncates a long step name but keeps the action icon', () => {
+		assert.equal(formatStatusBar('A very long checklist step name', '00:05', false), '⏱ A very long checkli…: 00:05 – ⏸');
+	});
+});
 
 describe('formatDuration', () => {
 	it('formats zero as 00:00:00', () => {

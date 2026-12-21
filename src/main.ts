@@ -13,7 +13,7 @@ import {
 } from './settings';
 import { SessionManager } from './session-manager';
 import { EditorAccess, OpenEditor, VaultAccess } from './timer-port';
-import { formatElapsed, truncateTaskName } from './utils/format';
+import { formatElapsed, formatStatusBar } from './utils/format';
 import { computeBarFractions, OUTPUT_NOTE_MARKER, parseDurationMs } from './utils/duration-bars';
 
 // Status bar tick cadence. formatElapsed only changes visibly every minute
@@ -35,11 +35,13 @@ export default class ChecklistTimerPlugin extends Plugin {
 	async onload() {
 		await this.loadSettings();
 
-		// Display-only (never registers a click handler) — the active task
-		// timer, shown only while enabled in settings and a session is running.
+		// The active task timer, shown only while enabled in settings and a
+		// session is running. A click toggles pause/resume (see togglePause).
 		this.statusBarItemEl = this.addStatusBarItem();
 		this.statusBarItemEl.addClass('checklist-timer-active-task');
+		this.statusBarItemEl.addClass('mod-clickable');
 		this.statusBarItemEl.hide();
+		this.registerDomEvent(this.statusBarItemEl, 'click', () => this.togglePause());
 
 		this.sessionManager = new SessionManager(
 			this.vaultAccess(),
@@ -267,8 +269,10 @@ export default class ChecklistTimerPlugin extends Plugin {
 		// though no item is accumulating time.
 		const reference = task.pausedAt ?? Date.now();
 		const elapsed = formatElapsed(reference - task.startTime, this.settings.activeTaskTimerFormat);
-		const icon = task.pausedAt !== null ? '⏸' : '⏱';
-		this.statusBarItemEl.setText(`${icon} ${truncateTaskName(task.name)}: ${elapsed}`);
+		const paused = task.pausedAt !== null;
+		this.statusBarItemEl.setText(formatStatusBar(task.name, elapsed, paused));
+		this.statusBarItemEl.setAttribute('aria-label', paused ? 'Resume timer' : 'Pause timer');
+		this.statusBarItemEl.setAttribute('data-tooltip-position', 'top');
 		this.statusBarItemEl.show();
 		if (task.pausedAt !== null) {
 			// The readout is frozen — no reason to keep waking once a second
@@ -277,6 +281,18 @@ export default class ChecklistTimerPlugin extends Plugin {
 			this.stopActiveTaskTicker();
 		} else {
 			this.startActiveTaskTicker();
+		}
+	}
+
+	// Thin wrapper over the same commands the hotkey-bindable pause/resume
+	// commands call — the status bar click adds no pause logic of its own.
+	private togglePause() {
+		const task = this.sessionManager.getActiveTask();
+		if (!task) return;
+		if (task.pausedAt !== null) {
+			this.sessionManager.resumeSession();
+		} else {
+			this.sessionManager.pauseSession();
 		}
 	}
 
