@@ -264,6 +264,19 @@ export class SessionManager {
 		}
 	}
 
+	// Records a baseline for every timed block that has none yet, without
+	// detecting any check-off. Blocks already tracked are left alone.
+	private seedBlockState(file: TFile, content: string) {
+		for (const block of findTimedBlocks(content, this.settings.timedTag)) {
+			const key = this.blockKey(file, block);
+			if (this.blockStateCache.has(key)) continue;
+			this.blockStateCache.set(
+				key,
+				block.items.map((item) => ({ checked: item.checked, text: item.text })),
+			);
+		}
+	}
+
 	private blockKey(file: TFile, block: ChecklistBlock): string {
 		return `${file.path}#${block.startLine}`;
 	}
@@ -442,6 +455,12 @@ export class SessionManager {
 		let written: string | null = null;
 		await this.writeNoteContent(file, (current) => {
 			written = toggleStep(current, line, text);
+			// The sidebar can tick a note this manager has never seen (no editor
+			// change or vault write since Obsidian started), so record the state
+			// before the tick as the baseline; otherwise the tick itself would
+			// become the baseline and never be timed. Done before returning,
+			// since the write can fire editor-change synchronously.
+			if (written !== null) this.seedBlockState(file, current);
 			return written;
 		});
 		if (written === null) return false;

@@ -9,6 +9,7 @@ import {
 	WorkspaceLeaf,
 	debounce,
 	setIcon,
+	TagCache,
 } from 'obsidian';
 import type { SessionManager } from './session-manager';
 import type { ChecklistTimerSettings } from './settings-schema';
@@ -63,7 +64,15 @@ export class ChecklistSidebarView extends ItemView {
 
 	async onOpen(): Promise<void> {
 		const refresh = debounce(() => void this.refresh(), 300, true);
-		this.registerEvent(this.app.metadataCache.on('changed', refresh));
+		// Only a note that is or was a checklist note changes the sidebar;
+		// skipping the rest saves a redraw (Dataview included) on every typing
+		// pause anywhere in the vault.
+		this.registerEvent(
+			this.app.metadataCache.on('changed', (file, _data, cache) => {
+				const wasShown = this.notes.some((note) => note.path === file.path);
+				if (wasShown || this.hasChecklistTag(cache.tags)) refresh();
+			}),
+		);
 		this.registerEvent(this.app.vault.on('delete', refresh));
 		this.registerEvent(this.app.vault.on('rename', refresh));
 		await this.refresh();
@@ -102,15 +111,11 @@ export class ChecklistSidebarView extends ItemView {
 	private drawnRunPath: string | null = null;
 
 	private async readTaggedNotes(): Promise<SidebarNote[]> {
-		const needles = [this.host.settings.checklistTag, this.host.settings.timedTag].map((t) =>
-			t.toLowerCase(),
-		);
-		const files = this.app.vault.getMarkdownFiles().filter((file) => {
-			// The metadata cache knows each note's tags; only notes carrying one
-			// of the two tags are read.
-			const tags = this.app.metadataCache.getFileCache(file)?.tags ?? [];
-			return tags.some((t) => needles.some((needle) => t.tag.toLowerCase().includes(needle)));
-		});
+		// The metadata cache knows each note's tags; only notes carrying one of
+		// the two tags are read.
+		const files = this.app.vault
+			.getMarkdownFiles()
+			.filter((file) => this.hasChecklistTag(this.app.metadataCache.getFileCache(file)?.tags));
 		return Promise.all(
 			files.map(async (file) => ({
 				path: file.path,
@@ -118,6 +123,13 @@ export class ChecklistSidebarView extends ItemView {
 				content: await this.app.vault.cachedRead(file),
 			})),
 		);
+	}
+
+	private hasChecklistTag(tags: TagCache[] | undefined): boolean {
+		const needles = [this.host.settings.checklistTag, this.host.settings.timedTag].map((t) =>
+			t.toLowerCase(),
+		);
+		return (tags ?? []).some((t) => needles.some((needle) => t.tag.toLowerCase().includes(needle)));
 	}
 
 	private model(): SidebarGroup[] {

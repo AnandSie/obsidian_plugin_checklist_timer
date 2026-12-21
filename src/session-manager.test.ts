@@ -1823,6 +1823,29 @@ describe('SessionManager — toggleStep (a tick from the checklist sidebar)', ()
 		assert.equal(vault.disk.has(file.path), false, 'no disk write under an open editor');
 	});
 
+	it('starts and times a run on a note it has never seen (first tick after a restart)', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		vault.disk.set(file.path, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+
+		await manager.toggleStep(file, 1, 'Start');
+		assert.ok(notices.includes('▶️ "Week Plan" started'));
+
+		clock.advance(4_000);
+		await manager.toggleStep(file, 2, 'Two');
+		assert.match(vault.findContent('Week Plan timing') ?? '', /- 00:00:04 - Two/);
+	});
+
+	it('starts a run on a never-seen note that is open in an editor', async () => {
+		const editors = new FakeEditorAccess();
+		const { manager, notices } = makeManager(vault, clock, {}, undefined, editors);
+		const file = sourceFile('Week Plan.md');
+		editors.open(file.path, '#timed\n- [ ] Start\n- [ ] Two\n');
+
+		await manager.toggleStep(file, 1, 'Start');
+		assert.ok(notices.includes('▶️ "Week Plan" started'));
+	});
+
 	it('refuses, and leaves the note alone, when the line no longer holds that step', async () => {
 		const { manager } = makeManager(vault, clock);
 		const file = sourceFile('List.md');
