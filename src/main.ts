@@ -40,6 +40,7 @@ export default class ChecklistTimerPlugin extends Plugin {
 		this.statusBarItemEl = this.addStatusBarItem();
 		this.statusBarItemEl.addClass('checklist-timer-active-task');
 		this.statusBarItemEl.addClass('mod-clickable');
+		this.statusBarItemEl.setAttribute('data-tooltip-position', 'top');
 		this.statusBarItemEl.hide();
 		this.registerDomEvent(this.statusBarItemEl, 'click', () => this.togglePause());
 
@@ -250,8 +251,10 @@ export default class ChecklistTimerPlugin extends Plugin {
 	// Hidden whenever the setting is off or nothing is running (acceptance
 	// criteria: no task running, or the feature disabled, means no status bar
 	// item at all — not just an empty one). Mirrors the compact "⏱ item: time"
-	// shape of the per-item notices (see SessionManager) instead of spelling
-	// out "Checklist timer: running" — one glance, not a sentence.
+	// shape of the per-item notices (see SessionManager), plus a trailing
+	// action icon (– ⏸ / – ▶) for what a click does (see formatStatusBar),
+	// instead of spelling out "Checklist timer: running" — one glance, not a
+	// sentence.
 	private updateActiveTaskStatusBar() {
 		if (!this.settings.showActiveTaskTimer) {
 			this.statusBarItemEl.hide();
@@ -272,9 +275,8 @@ export default class ChecklistTimerPlugin extends Plugin {
 		const paused = task.pausedAt !== null;
 		this.statusBarItemEl.setText(formatStatusBar(task.name, elapsed, paused));
 		this.statusBarItemEl.setAttribute('aria-label', paused ? 'Resume timer' : 'Pause timer');
-		this.statusBarItemEl.setAttribute('data-tooltip-position', 'top');
 		this.statusBarItemEl.show();
-		if (task.pausedAt !== null) {
+		if (paused) {
 			// The readout is frozen — no reason to keep waking once a second
 			// through what could be a long break. resumeSession fires
 			// onStatusChange again, which lands back here and restarts it.
@@ -284,8 +286,8 @@ export default class ChecklistTimerPlugin extends Plugin {
 		}
 	}
 
-	// Thin wrapper over the same commands the hotkey-bindable pause/resume
-	// commands call — the status bar click adds no pause logic of its own.
+	// Status bar click: calls the same SessionManager methods the
+	// pause/resume commands call — it adds no pause logic of its own.
 	private togglePause() {
 		const task = this.sessionManager.getActiveTask();
 		if (!task) return;

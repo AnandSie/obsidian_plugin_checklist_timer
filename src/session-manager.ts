@@ -172,7 +172,7 @@ export class SessionManager {
 		}
 		session.pausedAt = this.now();
 		this.notify(
-			`⏸️ "${session.title}" paused — run Resume active timer, or check off the next step, to continue`,
+			`⏸️ "${session.title}" paused — run "Resume active timer" or check off the next step to continue`,
 			this.resultFileOptions(session),
 		);
 		this.onStatusChange();
