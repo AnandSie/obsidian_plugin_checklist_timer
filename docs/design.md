@@ -73,7 +73,8 @@ mechanism should feel familiar rather than inventing something new.
   mid-run without that gap being charged to the in-progress item. Two ways
   in: the Pause/Resume commands (bindable to a hotkey or a Commander button,
   so no dedicated button of our own), and clicking the status bar timer,
-  which just calls the same command code. The status bar reads
+  which calls the same SessionManager methods as the commands. The status
+  bar reads
   `<state> <step>: <time> – <action>`: `⏱ … – ⏸` while running,
   `⏸ … – ▶` while paused. The left icon is what is happening, the right icon
   is what a click does, with a tooltip ("Pause timer" / "Resume timer"). The
@@ -82,8 +83,8 @@ mechanism should feel familiar rather than inventing something new.
   separate setting. The pause notice says how to resume (the Resume command,
   or checking off the next step). Not recorded in the run note: pauses leave
   no trace there, since the goal is time per step, not wall-clock span.
-  Pause just records `pausedAt` on the in-memory session; resume folds the paused span out by shifting `lastEventTime`
-  forward by `now - pausedAt` (`applyPauseOffset`, session-manager.ts), so
+  Pause just records `pausedAt` on the in-memory session; resume folds the
+  paused span out by shifting `lastEventTime` forward by `now - pausedAt` (`applyPauseOffset`, session-manager.ts), so
   `now - lastEventTime` keeps measuring only active time. Checking off the
   next item while still paused is an implicit resume (same fold), so a user
   who forgets to resume isn't penalised. Pause state is purely in-memory,
