@@ -1,4 +1,5 @@
 import { describe, it, beforeEach } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import type { TFile } from 'obsidian';
 import { SessionManager } from './session-manager';
@@ -1981,5 +1982,40 @@ describe('SessionManager — summary placement while steps keep coming', () => {
 		assert.ok(editor.getValue().includes('\ntotal: 00:00:07\n'), editor.getValue());
 		assert.ok(editor.getValue().includes('## Slowest first\n\n- 00:00:05 - One\n- 00:00:02 - Two\n\n**Total:** 00:00:07\n'), editor.getValue());
 		assert.equal(vault.files.get(path), onDisk, 'the vault copy is not written while the editor owns the note');
+	});
+});
+
+// README.md's "Example output" block is what users see before installing, so it
+// must be exactly what the plugin writes. A run note format change fails here
+// until the README is updated too.
+describe('README example output', () => {
+	it('matches the note body the plugin writes for the same run', async () => {
+		const vault = new FakeVault();
+		const clock = new FakeClock();
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		const file = sourceFile('Week Plan.md');
+		const render = (checked: number) =>
+			'#timed\n' +
+			['Start week plan', 'Review calendar', 'Draft priorities', 'Send updates']
+				.map((text, i) => `- [${i < checked ? 'x' : ' '}] ${text}`)
+				.join('\n') +
+			'\n';
+
+		await manager.handleFileContent(file, render(0));
+		await manager.handleFileContent(file, render(1));
+		for (const [checked, ms] of [
+			[2, 134_000],
+			[3, 521_000],
+			[4, 63_000],
+		] as const) {
+			clock.advance(ms);
+			await manager.handleFileContent(file, render(checked));
+		}
+
+		const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+		const example = /## Example output\n[\s\S]*?```\n([\s\S]*?)```/.exec(readme)?.[1];
+		assert.ok(example, 'README.md has a fenced block under "## Example output"');
+		const body = vault.findContent('Week Plan timing')?.replace(/^---\n[\s\S]*?\n---\n\n/, '');
+		assert.equal(body?.trim(), example.trim());
 	});
 });

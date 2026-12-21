@@ -31,6 +31,25 @@ export default defineConfig(
 	},
 	...obsidianmd.configs.recommended,
 	{
+		// Strings sentence case can't apply to: the time-format dropdown labels,
+		// and the bar chart description, which names Obsidian's view modes.
+		// Configured here because the preset forbids inline disables of this
+		// rule. Overriding replaces the preset's options, so its
+		// enforceCamelCaseLower is restated.
+		rules: {
+			'obsidianmd/ui/sentence-case': [
+				'warn',
+				{
+					enforceCamelCaseLower: true,
+					ignoreRegex: [
+						'^(mm:ss|hh:mm|hh:mm:ss)$',
+						'^Show a small rendered bar next to each timed item, .* Live Preview or Source mode\\.$',
+					],
+				},
+			],
+		},
+	},
+	{
 		// node:test's describe()/it() are fire-and-forget registration calls by
 		// design, and test doubles legitimately cast plain objects to TFile.
 		files: ['**/*.test.ts'],
