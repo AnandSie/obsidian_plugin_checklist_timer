@@ -180,8 +180,10 @@ describe('SessionManager — basic sequential timing', () => {
 		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
-				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+				'# Week Plan timing\n\n' +
+				'## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n' +
+				'## In order\n\n- 00:00:05 - Two\n',
 		);
 
 		clock.advance(3_000);
@@ -264,7 +266,8 @@ describe('SessionManager — basic sequential timing', () => {
 		await manager.stopActiveSession();
 
 		const content = vault.findContent('Note timing');
-		assert.ok(content?.includes('**Total:** 00:00:10 (stopped early)'));
+		assert.ok(content?.includes('**Total:** 00:00:10\n'));
+		assert.ok(!content?.includes('stopped early'), 'the body Total line is always just the duration');
 		assert.ok(!content?.includes('Three'), 'unchecked item must not appear');
 		assert.ok(
 			notices.some((n) => n.includes('finished in') && n.includes('(stopped early)')),
@@ -384,8 +387,8 @@ describe('SessionManager — output note frontmatter', () => {
 		);
 	});
 
-	it('leaves end/total/longest empty until the session finishes, so an abandoned note reads as incomplete', async () => {
-		const { manager } = makeManager(vault, clock);
+	it('with updateSummaryEachStep off, leaves end/total/longest empty until the session finishes', async () => {
+		const { manager } = makeManager(vault, clock, { updateSummaryEachStep: false });
 		const file = sourceFile('Week Plan.md');
 
 		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
@@ -419,7 +422,7 @@ describe('SessionManager — output note frontmatter', () => {
 		);
 	});
 
-	it('fills in end/total/longest on a manual stop too, without the "(stopped early)" suffix that only the body Total line carries', async () => {
+	it('fills in end/total/longest on a manual stop too, with no "(stopped early)" suffix anywhere in the note', async () => {
 		const { manager } = makeManager(vault, clock);
 		const file = sourceFile('Week Plan.md');
 
@@ -439,7 +442,8 @@ describe('SessionManager — output note frontmatter', () => {
 		assert.ok(content?.includes('\nend: 1970-01-01T00:00:03\n'), 'end must be the last check-off, not the later stop time');
 		assert.ok(content?.includes('\ntotal: 00:00:03\n'));
 		assert.ok(content?.includes('\nlongest: 00:00:03\n'));
-		assert.ok(content?.includes('**Total:** 00:00:03 (stopped early)'));
+		assert.ok(content?.includes('**Total:** 00:00:03\n'));
+		assert.ok(!content?.includes('stopped early'));
 	});
 
 	it('still fills in end/total/longest when the placeholder lines no longer have their exact original spacing', async () => {
@@ -670,8 +674,8 @@ describe('SessionManager — pause and resume', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
-				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+				'# Week Plan timing\n\n## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});
 
@@ -707,7 +711,8 @@ describe('SessionManager — pause and resume', () => {
 		await manager.stopActiveSession();
 
 		const content = vault.findContent('Week Plan timing');
-		assert.ok(content?.includes('**Total:** 00:00:06 (stopped early)'));
+		assert.ok(content?.includes('**Total:** 00:00:06\n'));
+		assert.ok(!content?.includes('stopped early'));
 		assert.ok(!content?.includes('Three'));
 	});
 
@@ -872,7 +877,8 @@ describe('SessionManager — two checklists started while one is running', () =>
 		);
 
 		const aContent = vault.findContent('Checklist A timing');
-		assert.ok(aContent?.includes('**Total:** 00:00:02 (stopped early)'));
+		assert.ok(aContent?.includes('**Total:** 00:00:02\n'));
+		assert.ok(!aContent?.includes('stopped early'), 'the body Total line never carries the suffix');
 		assert.ok(!aContent?.includes('Three'), 'A never reached its last item');
 		assert.ok(aContent?.includes('\nstatus: stopped\n'), 'an auto-switched run is recorded as stopped');
 
@@ -1639,8 +1645,8 @@ describe('SessionManager — run note properties', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
-				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+				'# Week Plan timing\n\n## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});
 
@@ -1663,8 +1669,8 @@ describe('SessionManager — run note properties', () => {
 		assert.ok(!content?.includes('status: running'), content);
 	});
 
-	it('keeps status running, and the finish-only keys empty, for a run that is never finished', async () => {
-		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+	it('with updateSummaryEachStep off, keeps status running and the summary keys empty for a run that is never finished', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false, updateSummaryEachStep: false });
 		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three', 'Four'], [5_000, 3_000]);
 
 		const content = vault.findContent('Week Plan timing');
@@ -1728,5 +1734,252 @@ describe('SessionManager — run note properties', () => {
 		const content = vault.findContent('Week Plan timing');
 		assert.ok(content?.includes('\nlongest_item: "Review: \\"quotes\\" $& [[Link]]"\n'), content);
 		assert.ok(content?.includes(`- 00:00:05 - ${item}\n`), content);
+	});
+});
+
+describe('SessionManager — summary updated after each step', () => {
+	let vault: FakeVault;
+	let clock: FakeClock;
+
+	beforeEach(() => {
+		vault = new FakeVault();
+		clock = new FakeClock();
+	});
+
+	const render = (steps: string[], checkedCount: number) =>
+		'#timed\n' + steps.map((text, i) => `- [${i < checkedCount ? 'x' : ' '}] ${text}\n`).join('');
+
+	// Starts the run on the first step, then checks off each following step after its gap.
+	async function runSteps(
+		manager: SessionManager,
+		file: TFile,
+		steps: string[],
+		gapsMs: number[],
+	) {
+		await manager.handleFileContent(file, render(steps, 0));
+		await manager.handleFileContent(file, render(steps, 1));
+		for (const [i, gap] of gapsMs.entries()) {
+			clock.advance(gap);
+			await manager.handleFileContent(file, render(steps, i + 2));
+		}
+	}
+
+	const count = (haystack: string | undefined, needle: string) =>
+		(haystack ?? '').split(needle).length - 1;
+
+	it('fills the summary properties after the first check-off', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three'], [5_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\ntotal: 00:00:05\n'), content);
+		assert.ok(content?.includes('\nlongest: 00:00:05\n'), content);
+		assert.ok(content?.includes('\nlongest_item: "Two"\n'), content);
+	});
+
+	it('updates the summary properties after a second check-off, without changing status or end', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three', 'Four'], [5_000, 3_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\ntotal: 00:00:08\n'), content);
+		assert.ok(content?.includes('\nlongest_item: "Two"\n'), content);
+		assert.ok(content?.includes('\nstatus: running\n'), 'status stays running mid-run');
+		assert.ok(content?.includes('\nend: \n'), 'end stays empty mid-run');
+	});
+
+	it('writes the body summary mid-run, and rewrites it in place without duplicating after several steps', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three', 'Four', 'Five'], [5_000, 3_000, 2_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.equal(count(content, '## Slowest first'), 1, content);
+		assert.equal(count(content, '**Total:**'), 1, content);
+		assert.equal(count(content, '## In order'), 1, content);
+		assert.ok(
+			content?.includes('## Slowest first\n\n- 00:00:05 - Two\n- 00:00:03 - Three\n- 00:00:02 - Four\n\n**Total:** 00:00:10\n\n## In order\n'),
+			content,
+		);
+	});
+
+	it('with updateSummaryEachStep off, a mid-run note has empty summary properties and no summary', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false, updateSummaryEachStep: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three'], [5_000]);
+
+		assert.equal(
+			vault.findContent('Week Plan timing'),
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
+				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
+		);
+	});
+
+	it('finishes with the same note whether updateSummaryEachStep is on or off', async () => {
+		const steps = ['Start', 'Two', 'Three', 'Four'];
+		const onVault = new FakeVault();
+		const onClock = new FakeClock();
+		const on = makeManager(onVault, onClock, { showReadingViewBarChart: false, updateSummaryEachStep: true });
+		await runSteps(on.manager, sourceFile('Week Plan.md'), steps, [5_000, 3_000, 2_000]);
+
+		const offVault = new FakeVault();
+		const offClock = new FakeClock();
+		const off = makeManager(offVault, offClock, { showReadingViewBarChart: false, updateSummaryEachStep: false });
+		await runSteps(off.manager, sourceFile('Week Plan.md'), steps, [5_000, 3_000, 2_000]);
+
+		assert.equal(offVault.findContent('Week Plan timing'), onVault.findContent('Week Plan timing'));
+	});
+
+	it('on a manual stop, the body Total has no suffix but the finish notice still says stopped early', async () => {
+		const { manager, notices } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three'], [5_000]);
+		await manager.stopActiveSession();
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('**Total:** 00:00:05\n'), content);
+		assert.ok(!content?.includes('stopped early'), content);
+		assert.ok(notices.some((n) => n.includes('finished in') && n.includes('(stopped early)')));
+	});
+
+	it('does not duplicate the summary when the user deleted the In order heading mid-run', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		const file = sourceFile('Week Plan.md');
+		await runSteps(manager, file, ['Start', 'Two', 'Three', 'Four'], [5_000]);
+
+		const path = [...vault.files.keys()].find((p) => p.includes('Week Plan timing'));
+		assert.ok(path);
+		vault.files.set(path, vault.files.get(path)!.replace('## In order\n\n', ''));
+
+		clock.advance(3_000);
+		await manager.handleFileContent(file, render(['Start', 'Two', 'Three', 'Four'], 3));
+
+		const content = vault.findContent('Week Plan timing');
+		assert.equal(count(content, '## Slowest first'), 1, content);
+		assert.equal(count(content, '**Total:**'), 1, content);
+		assert.ok(content?.includes('**Total:** 00:00:08\n'), content);
+	});
+
+	it('keeps a $ in a step name literal in the mid-run summary', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Costs $& $1', 'Three'], [5_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('- 00:00:05 - Costs $& $1\n\n**Total:** 00:00:05'), content);
+		assert.ok(content?.includes('\nlongest_item: "Costs $& $1"\n'), content);
+	});
+
+	it('on a tie for slowest, longest_item names the step checked off first, mid-run', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'First', 'Second', 'Third'], [4_000, 4_000]);
+
+		const content = vault.findContent('Week Plan timing');
+		assert.ok(content?.includes('\nlongest_item: "First"\n'), content);
+	});
+
+	it('updates the summary in an overwritten note from its very first write', async () => {
+		const { manager } = makeManager(vault, clock, {
+			overwriteExistingFile: true,
+			filenameTemplate: '{{title}} timing',
+			showReadingViewBarChart: false,
+		});
+		vault.files.set('Week Plan timing.md', 'stale content');
+		await runSteps(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three'], [5_000]);
+
+		const content = vault.files.get('Week Plan timing.md');
+		assert.ok(content?.includes('\ntotal: 00:00:05\n'), content);
+		assert.ok(content?.includes('## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n## In order'), content);
+	});
+});
+
+describe('SessionManager — summary placement while steps keep coming', () => {
+	let vault: FakeVault;
+	let clock: FakeClock;
+
+	beforeEach(() => {
+		vault = new FakeVault();
+		clock = new FakeClock();
+	});
+
+	const render = (steps: string[], checkedCount: number) =>
+		'#timed\n' + steps.map((text, i) => `- [${i < checkedCount ? 'x' : ' '}] ${text}\n`).join('');
+
+	// Renders the note with `checkedCount` lines ticked (the start line counts), after `gapMs` of clock time.
+	async function checkOff(manager: SessionManager, file: TFile, steps: string[], checkedCount: number, gapMs: number) {
+		clock.advance(gapMs);
+		await manager.handleFileContent(file, render(steps, checkedCount));
+	}
+
+	const outputPath = () => [...vault.files.keys()].find((p) => p.includes('Week Plan timing')) as string;
+
+	it('keeps the step lines contiguous and the summary last when the heading is gone and the summary sits at the end', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		const file = sourceFile('Week Plan.md');
+		const steps = ['Start', 'One', 'Two', 'Three', 'Four'];
+		await manager.handleFileContent(file, render(steps, 0));
+		await manager.handleFileContent(file, render(steps, 1));
+		await checkOff(manager, file, steps, 2, 5_000);
+
+		// The heading and the summary are both gone; the step line stays.
+		const path = outputPath();
+		vault.files.set(path, vault.files.get(path)!.replace(/## Slowest first[\s\S]*?## In order\n\n/, ''));
+
+		await checkOff(manager, file, steps, 3, 2_000); // Two: no summary left, so one is appended at the end
+		await checkOff(manager, file, steps, 4, 3_000); // Three: must land above that summary
+
+		const content = vault.files.get(path);
+		assert.ok(
+			content?.includes('- 00:00:05 - One\n- 00:00:02 - Two\n- 00:00:03 - Three\n\n## Slowest first'),
+			content,
+		);
+		assert.ok(content?.endsWith('**Total:** 00:00:10\n'), content);
+	});
+
+	it('loses no step line when a summary lost its Total line and a later summary is appended', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		const file = sourceFile('Week Plan.md');
+		const steps = ['Start', 'One', 'Two', 'Three', 'Four'];
+		await manager.handleFileContent(file, render(steps, 0));
+		await manager.handleFileContent(file, render(steps, 1));
+		await checkOff(manager, file, steps, 2, 5_000);
+
+		const path = outputPath();
+		vault.files.set(path, vault.files.get(path)!.replace(/## Slowest first[\s\S]*?## In order\n\n/, ''));
+
+		await checkOff(manager, file, steps, 3, 2_000); // Two: a summary is appended at the end
+		const withSummary = vault.files.get(path)!;
+		vault.files.set(path, withSummary.replace('**Total:** 00:00:07\n', '')); // the user deletes that Total line
+
+		await checkOff(manager, file, steps, 4, 3_000); // Three: a new summary is appended; nothing may be swallowed
+
+		const content = vault.files.get(path)!;
+		assert.equal(content.split('- 00:00:03 - Three').length - 1, 2, `the Three step line itself plus the new summary's list:\n${content}`);
+		assert.equal(content.split('- 00:00:02 - Two').length - 1, 3, `Two kept as a step line, in the old summary's list and in the new one:\n${content}`);
+		assert.ok(content.endsWith('**Total:** 00:00:10\n'), content);
+
+		// The old lazy span only swallowed step lines on the write after this one.
+		await checkOff(manager, file, steps, 5, 1_000); // Four: the last step, so the run finishes
+
+		const finished = vault.files.get(path)!;
+		assert.equal(finished.split('- 00:00:03 - Three').length - 1, 2, `the Three step line survives:\n${finished}`);
+		assert.ok(finished.includes('- 00:00:01 - Four\n'), finished);
+		assert.ok(finished.trimEnd().endsWith('**Total:** 00:00:11'), finished);
+	});
+
+	it('writes to the open editor buffer after a step, and leaves the file on disk untouched', async () => {
+		const editorAccess = new FakeEditorAccess();
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false }, (p) => p, editorAccess);
+		const file = sourceFile('Week Plan.md');
+		const steps = ['Start', 'One', 'Two', 'Three'];
+		await manager.handleFileContent(file, render(steps, 0));
+		await manager.handleFileContent(file, render(steps, 1));
+		await checkOff(manager, file, steps, 2, 5_000);
+
+		const path = outputPath();
+		const onDisk = vault.files.get(path)!;
+		const editor = editorAccess.open(path, onDisk);
+
+		await checkOff(manager, file, steps, 3, 2_000); // Two: 7s in total
+
+		assert.ok(editor.getValue().includes('\ntotal: 00:00:07\n'), editor.getValue());
+		assert.ok(editor.getValue().includes('## Slowest first\n\n- 00:00:05 - One\n- 00:00:02 - Two\n\n**Total:** 00:00:07\n'), editor.getValue());
+		assert.equal(vault.files.get(path), onDisk, 'the vault copy is not written while the editor owns the note');
 	});
 });

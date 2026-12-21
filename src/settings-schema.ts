@@ -53,6 +53,12 @@ export interface ChecklistTimerSettings {
 	// moment a session finishes (completed or stopped early) — the same note
 	// the finish notice already links to, just without needing the click.
 	autoOpenOutputNote: boolean;
+	// When true (default), the run note's summary (the slowest-first list, the
+	// Total line) and its summary properties are rewritten after every
+	// check-off, so a run that never finishes still has them. When false, they
+	// are written only when the run ends. The step lines themselves are always
+	// written as you go either way. See docs/design.md, "Output / data storage".
+	updateSummaryEachStep: boolean;
 }
 
 export const DEFAULT_SETTINGS: ChecklistTimerSettings = {
@@ -67,4 +73,5 @@ export const DEFAULT_SETTINGS: ChecklistTimerSettings = {
 	overwriteExistingFile: false,
 	showReadingViewBarChart: true,
 	autoOpenOutputNote: true,
+	updateSummaryEachStep: true,
 };

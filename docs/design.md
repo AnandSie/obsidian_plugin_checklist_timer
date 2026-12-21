@@ -63,11 +63,11 @@ mechanism should feel familiar rather than inventing something new.
   checklists or items in v1.
 - If you start a second timed checklist while one is already running, behavior
   is configurable (default: **auto-switch**): the first is stopped automatically
-  (saving whatever it had timed, marked `(stopped early)`) and the second
-  starts. Turning auto-switch off blocks the second checklist instead — its
-  check-offs are silently-in-effect but explicitly _not_ tracked, and the plugin
-  says so via a notice on every check-off attempt while blocked, not just the
-  first, so this can't fail silently.
+  (saving whatever it had timed, with `status: stopped`) and the second starts.
+  Turning auto-switch off blocks the second checklist instead — its check-offs
+  are silently-in-effect but explicitly _not_ tracked, and the plugin says so
+  via a notice on every check-off attempt while blocked, not just the first, so
+  this can't fail silently.
 - A session ends either when the last item in the checklist is checked, or via a
   manual stop action in the UI.
 - A running session can be **paused** and **resumed** — for stepping away
@@ -121,7 +121,10 @@ mechanism should feel familiar rather than inventing something new.
   backlogged, not v1.
 - The output note itself, however, is written incrementally (see below), so
   whichever items were already checked off before a crash/abandonment keep their
-  recorded time even though the session can't be resumed.
+  recorded time even though the session can't be resumed. With
+  `updateSummaryEachStep` on (the default), the summary (totals, longest step,
+  slowest-first list) is kept up to date too, so an abandoned run's note holds
+  everything except how the run ended.
 
 ## Output / data storage
 
@@ -134,19 +137,46 @@ rather than batching everything until the end:
   abandoned/never-finished checklist still keeps whatever was timed. That
   incrementally-built list is necessarily chronological: items land as they're
   checked off.
-- When the session ends — either because the last item was checked, or via
-  manual stop (marked `(stopped early)`) — `finishSession` writes a
-  `## Slowest first` list of the same items **sorted slowest-first**, followed
-  by a "Total" line, _above_ the `## In order` list (inserted by
-  string-replacing `OUTPUT_NOTE_MARKER` with the summary block + the marker). So
-  the bottleneck view is what the reader sees first on opening the note, without
-  scrolling past the raw chronological run; the comparison is never done by eye.
-  The final note order is therefore: header → `## Slowest first` → Total →
-  `## In order`. If the `OUTPUT_NOTE_MARKER` heading is somehow missing from the
-  body at finish time (renamed in an open pane, restructured by another plugin,
-  a future change to the constant), `finishSession` falls back to _appending_
-  the summary block rather than letting the no-op `.replace` silently drop the
-  Total line and the bottleneck list while the run still reports as done.
+- The **summary** is a `## Slowest first` list of the same items **sorted
+  slowest-first**, followed by a `**Total:**` line, placed _above_ the
+  `## In order` list. So the bottleneck view is what the reader sees first on
+  opening the note, without scrolling past the raw chronological run; the
+  comparison is never done by eye. The note order is: header →
+  `## Slowest first` → Total → `## In order`.
+- When the summary is written depends on `updateSummaryEachStep` (default
+  **on**, settings tab: "Update summary after each step"). On: the summary and
+  the summary properties (below) are rewritten after every check-off, in the
+  same write that appends the step's line, and once more when the run ends. Off:
+  they are written only when the run ends, as before this setting existed; an
+  abandoned run then keeps empty totals. The setting covers only the summary:
+  the `## In order` step lines are always written as you go, because they are
+  the crash protection. A setting rather than fixed behaviour because rewriting
+  a note on every check-off isn't free: it churns a note open in a pane, and
+  partial totals of abandoned runs show up in Dataview sums.
+- Every summary write places the summary by the same three rules, in order:
+  1. If a summary is already there (in the exact shape described below), replace
+     it where it stands, even if the user moved it or removed `## In order`.
+  2. Otherwise, if `## In order` is there, put it just above that heading.
+  3. Otherwise, append it at the end of the note, so the Total line and the
+     bottleneck list are never silently dropped.
+
+  Rule 1 keeps a summary appended by rule 3 from being duplicated on the next
+  step. A summary is recognised only in its exact shape: the `## Slowest first`
+  heading, a blank line, the `- ` list lines, a blank line, then the
+  `**Total:**` line. Any edit that breaks that shape (deleting or changing the
+  Total line, say) makes it unrecognised, so the next step places a new summary
+  (above `## In order`, or at the end) and leaves the old one where it is.
+  Nothing is deleted, so the note can then hold two summaries; the stale one is
+  for the user to remove by hand. Step lines are never lost this way. When a
+  summary is the last thing in the note, a new step line goes above it, so the
+  chronological list stays contiguous and the summary stays last.
+
+- The `**Total:**` line is always just the duration: no `(so far)` while
+  running, no `(stopped early)` after a stop. How the run ended, or that it
+  hasn't, is recorded in one place only, the `status` property, so the note
+  never carries two labels for one fact. (The finish notice still says
+  `(stopped early)`: it's a one-off message, not stored data.) Older run notes
+  keep their suffix; nothing rewrites them.
 - Output location: configurable folder path, defaulting to vault root.
 - Filename: configurable via a template (further templating, e.g. reusing the
   user's existing Templater templates, is a future idea — not v1).
@@ -164,40 +194,42 @@ rather than batching everything until the end:
   the slowest step's text, always a double-quoted YAML string; on a tie it names
   the step checked off first. `start` is written the moment the note is created
   (on the first timed item), since the session's actual start time is already
-  known by then. `end`, `total`, `total_minutes`, `longest`, `longest_minutes`
-  and `longest_item` are declared at that same moment too, but with **empty
-  values** — they're not known until the session finishes, but pre-declaring the
-  keys (rather than adding them only at the end) means the Properties panel
-  shows a consistent shape from the note's first line onward, and a note left
-  behind by a crash or an abandoned run (see "No session-state persistence"
-  above) reads correctly as _incomplete_ rather than missing the fields
-  outright. `finishSession` (session-manager.ts) fills them in via simple
-  line-anchored string replacement in the same write that appends the footer —
-  no YAML parser involved, consistent with how the rest of this file is built.
-  The replacement matches `^end:.*$` (any content on the line), not an exact
-  `^end: \n` placeholder — the output note being open in a pane (a real, common
-  case here; see `autoOpenOutputNote`/`EditorAccess`) means Obsidian's own
-  Properties panel can rewrite the raw frontmatter first (e.g. an empty `end: `
-  loses its trailing space down to `end:`), and an exact-match regex would
-  silently no-op there, leaving a _completed_ run's note looking exactly like an
-  abandoned one. `end` is set from `session.lastEventTime` (the last check-off)
-  minus `session.pausedMs` (total time spent paused — see the pause/resume
-  bullet under "Interaction model"), not the instant `finishSession` itself runs
-  — for a natural completion with no pauses the first two collapse to the same
-  instant, but a manual stop can have an arbitrary idle gap between the last
-  check-off and pressing stop, and any pause adds time that `total` (a sum of
-  pause-excluding item durations) doesn't count. Subtracting both keeps
-  `end - start` always equal to `total`, which a Dataview query computing
-  session length from these properties would otherwise get wrong. Timestamps use
-  UTC (`formatTimestamp`, utils/format.ts) rather than local time, matching
-  `renderFilename`'s existing `{{date}}` and keeping output (and tests)
-  independent of the machine's timezone — note that new properties default to
-  Obsidian's plain Text type, so `start`/`end` don't automatically render with
-  its date picker; a user wanting that switches the property's type themselves.
-  `total`/`longest` reuse `formatDuration`'s `HH:MM:SS`, matching the body list
-  — unlike the body's "Total" line, the frontmatter `total` never gets the
-  `(stopped early)` suffix, since that's a display-only annotation and the
-  property should hold a plain, parseable duration.
+  known by then; `source` is also written once, then. Every other key is
+  declared at that same moment, so the Properties panel shows a consistent shape
+  from the note's first line onward. The **summary properties** (`total`,
+  `total_minutes`, `longest`, `longest_minutes`, `longest_item`) follow
+  `updateSummaryEachStep`: with it on they hold the values for the steps checked
+  off so far, rewritten after each check-off; with it off they stay empty until
+  the run ends. `end` and `status` change only when the run ends, whatever the
+  setting: an `end` on an unfinished run would make it read as finished, and an
+  abandoned run's `end` can be worked out as `start + total`. An abandoned run
+  therefore reads as `status: running` with an empty `end`. With the setting on,
+  abandoned runs carry partial totals, so a Dataview query that sums or averages
+  runs should filter on `status` (e.g. `WHERE status = "completed"`). The
+  properties are filled in via simple line-anchored string replacement in the
+  same write as the summary — no YAML parser involved, consistent with how the
+  rest of this file is built. The replacement matches `^end:.*$` (any content on
+  the line), not an exact `^end: \n` placeholder — the output note being open in
+  a pane (a real, common case here; see `autoOpenOutputNote`/`EditorAccess`)
+  means Obsidian's own Properties panel can rewrite the raw frontmatter first
+  (e.g. an empty `end: ` loses its trailing space down to `end:`), and an
+  exact-match regex would silently no-op there, leaving a _completed_ run's note
+  looking exactly like an abandoned one. `end` is set from
+  `session.lastEventTime` (the last check-off) minus `session.pausedMs` (total
+  time spent paused — see the pause/resume bullet under "Interaction model"),
+  not the instant `finishSession` itself runs — for a natural completion with no
+  pauses the first two collapse to the same instant, but a manual stop can have
+  an arbitrary idle gap between the last check-off and pressing stop, and any
+  pause adds time that `total` (a sum of pause-excluding item durations) doesn't
+  count. Subtracting both keeps `end - start` always equal to `total`, which a
+  Dataview query computing session length from these properties would otherwise
+  get wrong. Timestamps use UTC (`formatTimestamp`, utils/format.ts) rather than
+  local time, matching `renderFilename`'s existing `{{date}}` and keeping output
+  (and tests) independent of the machine's timezone — note that new properties
+  default to Obsidian's plain Text type, so `start`/`end` don't automatically
+  render with its date picker; a user wanting that switches the property's type
+  themselves. `total`/`longest` reuse `formatDuration`'s `HH:MM:SS`, matching
+  the body list and the `**Total:**` line.
 - Duration granularity (minutes-only, or including milliseconds) should be
   configurable eventually, but `HH:MM:SS` is the v1 default.
 - `autoOpenOutputNote` (default **on**) opens the output note automatically the
@@ -239,10 +271,10 @@ source) containing _both_ `OUTPUT_NOTE_MARKER` (`## In order`) _and_ a
 note (workout splits, cooking times, a timestamped log with `HH:MM:SS - text`
 list items) could carry — an acceptable false-positive while the feature was
 opt-in, but every user's problem once it renders by default. The `longest:` key
-is written into the frontmatter at note-creation time (blank until finish), so
-it's a reliable "this is one of ours" marker present even on an
-incomplete/abandoned run — exactly the case where `## In order` is the only body
-signal.
+is written into the frontmatter at note-creation time (filled in from the first
+check-off when `updateSummaryEachStep` is on, otherwise only at finish), so it's
+a reliable "this is one of ours" marker present even on an incomplete/abandoned
+run — exactly the case where `## In order` is the only body signal.
 
 There is deliberately **no migration** for the default flip. `saveSettings()`
 persists the whole settings object, so any existing user who ever changed a
@@ -290,6 +322,14 @@ Desktop-only for now (`isDesktopOnly` can stay conservative) — weekly
 review/planning is assumed to happen at a desk, not on mobile.
 
 ## Design philosophy
+
+**Save as much timing as possible.** Every value that can be worked out from the
+steps checked off so far is written right away, so an abandoned run's note holds
+everything except how it ended. Only what can't be known before the end (`end`,
+the final `status`) waits for it. The time of the step in progress is the
+exception: it's only known when that step is checked off, so a crash mid-step
+loses it. Saving it would take a periodic background write, which belongs with
+resuming a session after a crash (backlog).
 
 "Obsidian-first": plain-text, tag-driven, and additive to existing workflows and
 plugins rather than a walled-off silo. When in doubt, prefer the convention an

@@ -7,7 +7,9 @@ decision rather than a silent resolve in a later PR.
 ## Unbuilt features (explicitly not v1)
 
 - Nested/indented checklist time rollup.
-- Resuming a session after Obsidian restarts/crashes.
+- Resuming a session after Obsidian restarts/crashes. Saving the time of the
+  step in progress (lost on a crash today) would come with it: see "Save as much
+  timing as possible" in `docs/design.md`.
 - Table-based output format.
 - CSV export output, and per-step data across runs for Dataview (run-level
   properties already exist — see `docs/design.md`, "Output / data storage").
