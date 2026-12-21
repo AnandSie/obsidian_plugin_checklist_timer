@@ -121,3 +121,5 @@ Reviewers: don't re-raise these.
   tooltip.
 - `formatStatusBar` branches on `paused` twice (state and action icon): clearer
   than a lookup table for two values.
+- `.prettierignore` lists `main.js`, `package-lock.json` and `dist` although
+  only Markdown is checked: a cheap guard if the prettier glob ever widens.

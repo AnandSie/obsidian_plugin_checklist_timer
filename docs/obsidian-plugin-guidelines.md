@@ -49,7 +49,7 @@ npm run build
 - ESLint is preconfigured with `eslint-plugin-obsidianmd` for Obsidian-specific
   rules.
 - Run `npm run lint` to lint the project.
-- A GitHub Action automatically lints every commit on all branches.
+- A GitHub Action lints every pull request and every push to `main`.
 
 ## File & folder conventions
 
@@ -58,21 +58,21 @@ npm run build
 - Source lives in `src/`. Keep `main.ts` small and focused on plugin lifecycle
   (loading, unloading, registering commands).
 - **Example file structure**:
-    ```
-    src/
-      main.ts           # Plugin entry point, lifecycle management
-      settings.ts       # Settings interface and defaults
-      commands/         # Command implementations
-        command1.ts
-        command2.ts
-      ui/              # UI components, modals, views
-        modal.ts
-        view.ts
-      utils/           # Utility functions, helpers
-        helpers.ts
-        constants.ts
-      types.ts         # TypeScript interfaces and types
-    ```
+  ```
+  src/
+    main.ts           # Plugin entry point, lifecycle management
+    settings.ts       # Settings interface and defaults
+    commands/         # Command implementations
+      command1.ts
+      command2.ts
+    ui/              # UI components, modals, views
+      modal.ts
+      view.ts
+    utils/           # Utility functions, helpers
+      helpers.ts
+      constants.ts
+    types.ts         # TypeScript interfaces and types
+  ```
 - **Do not commit build artifacts**: Never commit `node_modules/`, `main.js`, or
   other generated files to version control.
 - Keep the plugin small. Avoid large dependencies. Prefer browser-compatible
@@ -84,13 +84,13 @@ npm run build
 ## Manifest rules (`manifest.json`)
 
 - Must include (non-exhaustive):
-    - `id` (plugin ID; for local dev it should match the folder name)
-    - `name`
-    - `version` (Semantic Versioning `x.y.z`)
-    - `minAppVersion`
-    - `description`
-    - `isDesktopOnly` (boolean)
-    - Optional: `author`, `authorUrl`, `fundingUrl` (string or map)
+  - `id` (plugin ID; for local dev it should match the folder name)
+  - `name`
+  - `version` (Semantic Versioning `x.y.z`)
+  - `minAppVersion`
+  - `description`
+  - `isDesktopOnly` (boolean)
+  - Optional: `author`, `authorUrl`, `fundingUrl` (string or map)
 - Never change `id` after release. Treat it as stable API.
 - Keep `minAppVersion` accurate when using newer APIs.
 - Canonical requirements are coded here:
@@ -100,9 +100,9 @@ npm run build
 
 - Manual install for testing: copy `main.js`, `manifest.json`, `styles.css` (if
   any) to:
-    ```
-    <Vault>/.obsidian/plugins/<plugin-id>/
-    ```
+  ```
+  <Vault>/.obsidian/plugins/<plugin-id>/
+  ```
 - Reload Obsidian and enable the plugin in **Settings → Community plugins**.
 
 ## Commands & settings

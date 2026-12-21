@@ -198,8 +198,8 @@ export class SessionManager {
 		this.onStatusChange();
 	}
 
-	// Status bar click: resumes a paused run, pauses a running one, and does
-	// nothing (no notice) when no run is active.
+	// Pauses a running run or resumes a paused one; does nothing (no notice)
+	// when no run is active.
 	togglePause() {
 		const session = this.activeSession;
 		if (!session) return;

@@ -41,13 +41,13 @@ mechanism should feel familiar rather than inventing something new.
   the list** (default tag `#timed`, configurable) — this is the same convention
   the Checklist plugin uses. Example:
 
-    ```
-    #timed
-    - [ ] Start week plan
-    - [ ] Review calendar
-    - [ ] Draft priorities
-    - [ ] Send updates
-    ```
+  ```
+  #timed
+  - [ ] Start week plan
+  - [ ] Review calendar
+  - [ ] Draft priorities
+  - [ ] Send updates
+  ```
 
 - The start item is whichever item's text contains the start tag (default
   `#start`, configurable). If no item in the block has that tag, the block's
