@@ -781,6 +781,57 @@ describe('SessionManager — pause and resume', () => {
 		manager.pauseSession();
 		assert.ok(notices.some((n) => n.includes('is already paused')));
 	});
+
+	it('togglePause pauses a running run', async () => {
+		const { manager, getStatusChangeCount } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await startAndCheckStart(manager, file);
+
+		clock.advance(2_000);
+		const before = getStatusChangeCount();
+		manager.togglePause();
+		assert.deepEqual(manager.getActiveTask(), { name: 'Two', startTime: 0, pausedAt: 2_000 });
+		assert.equal(getStatusChangeCount(), before + 1);
+	});
+
+	it('togglePause resumes a paused run, and the paused span is excluded from the step’s time', async () => {
+		const { manager } = makeManager(vault, clock, { showReadingViewBarChart: false });
+		const file = sourceFile('Week Plan.md');
+		await startAndCheckStart(manager, file);
+
+		clock.advance(2_000); // active
+		manager.togglePause(); // pause
+		clock.advance(60_000); // paused — must not count
+		manager.togglePause(); // resume
+		assert.deepEqual(manager.getActiveTask(), { name: 'Two', startTime: 60_000, pausedAt: null });
+
+		clock.advance(3_000); // active again
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+		assert.ok(vault.findContent('Week Plan timing')?.includes('- 00:00:05 - Two\n'));
+	});
+
+	it('togglePause with no active run does nothing and fires no notice', async () => {
+		const { manager, notices, getStatusChangeCount } = makeManager(vault, clock);
+		manager.togglePause();
+		assert.deepEqual(notices, []);
+		assert.equal(getStatusChangeCount(), 0);
+	});
+
+	it('togglePause resumes a run paused at clock time 0', async () => {
+		const { manager, getStatusChangeCount } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await startAndCheckStart(manager, file);
+
+		// Clock has not advanced: the pause lands at exactly 0.
+		manager.togglePause();
+		assert.deepEqual(manager.getActiveTask(), { name: 'Two', startTime: 0, pausedAt: 0 });
+
+		clock.advance(4_000);
+		const before = getStatusChangeCount();
+		manager.togglePause();
+		assert.deepEqual(manager.getActiveTask(), { name: 'Two', startTime: 4_000, pausedAt: null });
+		assert.equal(getStatusChangeCount(), before + 1);
+	});
 });
 
 describe('SessionManager — two checklists started while one is running', () => {

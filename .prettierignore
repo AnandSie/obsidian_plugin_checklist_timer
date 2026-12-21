@@ -1,0 +1,8 @@
+# Generated or installed output: not ours to format.
+node_modules
+main.js
+package-lock.json
+dist
+
+# Other git worktrees and agent files live here; their Markdown is not ours.
+.claude
