@@ -74,8 +74,7 @@ mechanism should feel familiar rather than inventing something new.
   in: the Pause/Resume commands (bindable to a hotkey or a Commander button,
   so no dedicated button of our own), and clicking the status bar timer,
   which calls the same SessionManager methods as the commands. The status
-  bar reads
-  `<state> <step>: <time> – <action>`: `⏱ … – ⏸` while running,
+  bar reads `<state> <step>: <time> – <action>`: `⏱ … – ⏸` while running,
   `⏸ … – ▶` while paused. The left icon is what is happening, the right icon
   is what a click does, with a tooltip ("Pause timer" / "Resume timer"). The
   step name is still cut to 20 characters so the action icon always shows.
@@ -84,9 +83,10 @@ mechanism should feel familiar rather than inventing something new.
   or checking off the next step). Not recorded in the run note: pauses leave
   no trace there, since the goal is time per step, not wall-clock span.
   Pause just records `pausedAt` on the in-memory session; resume folds the
-  paused span out by shifting `lastEventTime` forward by `now - pausedAt` (`applyPauseOffset`, session-manager.ts), so
-  `now - lastEventTime` keeps measuring only active time. Checking off the
-  next item while still paused is an implicit resume (same fold), so a user
+  paused span out by shifting `lastEventTime` forward by `now - pausedAt`
+  (`applyPauseOffset`, session-manager.ts), so `now - lastEventTime` keeps
+  measuring only active time. Checking off the next item while still paused
+  is an implicit resume (same fold), so a user
   who forgets to resume isn't penalised. Pause state is purely in-memory,
   like the rest of the session — a crash mid-pause loses it, consistent with
   "no session-state persistence" above. Only the currently-accumulating item
@@ -305,7 +305,12 @@ identifying checklists) over inventing a new mechanism.
 
 Findings an earlier code review raised that were left as they are on purpose.
 
-- Status bar pause toggle (`togglePause`) lives in `main.ts`, not `SessionManager`: it is a three-line UI wrapper over existing methods, which is what the spec asked for.
-- ⏸ shows in both states (action icon while running, state icon while paused): agreed layout, left icon is state, right icon is the click's action.
-- `data-tooltip-position="top"` was not asked for: it only places the requested tooltip.
-- `formatStatusBar` branches on `paused` twice (state and action icon): clearer than a lookup table for two values.
+- Status bar pause toggle (`togglePause`) lives in `main.ts`, not
+  `SessionManager`: it is a three-line UI wrapper over existing methods, which
+  is what the spec asked for.
+- ⏸ shows in both states (action icon while running, state icon while paused):
+  agreed layout, left icon is state, right icon is the click's action.
+- `data-tooltip-position="top"` was not asked for: it only places the
+  requested tooltip.
+- `formatStatusBar` branches on `paused` twice (state and action icon):
+  clearer than a lookup table for two values.
