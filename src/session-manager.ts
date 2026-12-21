@@ -4,6 +4,7 @@ import {
 	ChecklistItem,
 	findTimedBlocks,
 	resolveStartIndex,
+	toggleStep,
 	uncheckBlock,
 } from './utils/checklist';
 import { formatDuration, formatMinutes, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
@@ -28,6 +29,9 @@ function setFrontmatterLine(content: string, key: string, value: string): string
 }
 
 interface TimedResult {
+	// The step's position in its checklist, so the checklist sidebar can show
+	// the time next to the right step even when two steps share their text.
+	index: number;
 	text: string;
 	durationMs: number;
 }
@@ -85,6 +89,21 @@ export interface ActiveTask {
 	// The timestamp the session was paused, or null while running. The status
 	// bar reads this to freeze the elapsed display (and show a paused
 	// indicator) instead of ticking up while the user is away.
+	pausedAt: number | null;
+}
+
+// Public snapshot of the run in progress, for the checklist sidebar: which
+// checklist it belongs to, the time recorded for each step checked off so
+// far, and the step being timed now.
+export interface ActiveRun {
+	filePath: string;
+	blockStartLine: number;
+	recorded: { index: number; durationMs: number }[];
+	// The step whose check-off will next stop the clock, or null once none
+	// is left (same rule as getActiveTask).
+	currentIndex: number | null;
+	// When the current step started building up time (lastEventTime).
+	currentStartTime: number;
 	pausedAt: number | null;
 }
 
@@ -149,6 +168,22 @@ export class SessionManager {
 		return {
 			name: nextItem.text,
 			startTime: session.lastEventTime,
+			pausedAt: session.pausedAt,
+		};
+	}
+
+	getActiveRun(): ActiveRun | null {
+		const session = this.activeSession;
+		if (!session) return null;
+		const currentIndex = session.items.findIndex(
+			(item, index) => index > session.startIndex && !item.checked,
+		);
+		return {
+			filePath: session.filePath,
+			blockStartLine: session.blockStartLine,
+			recorded: session.results.map(({ index, durationMs }) => ({ index, durationMs })),
+			currentIndex: currentIndex === -1 ? null : currentIndex,
+			currentStartTime: session.lastEventTime,
 			pausedAt: session.pausedAt,
 		};
 	}
@@ -383,8 +418,9 @@ export class SessionManager {
 
 		const duration = this.now() - session.lastEventTime;
 		session.lastEventTime = this.now();
-		session.results.push({ text: item.text, durationMs: duration });
+		session.results.push({ index, text: item.text, durationMs: duration });
 		session.items = block.items;
+		this.onStatusChange();
 
 		const wrote = await this.appendItem(session, item.text, duration);
 		if (wrote) {
@@ -394,6 +430,23 @@ export class SessionManager {
 		if (index === block.items.length - 1) {
 			await this.finishSession('completed', file, block);
 		}
+	}
+
+	// A tick from the checklist sidebar: flips the step's checkbox in the note,
+	// then handles the new content exactly as an editor change, so a tick is
+	// timed the same wherever it happens. The editor or vault event the write
+	// itself fires is then a no-op (the block-state cache has already moved
+	// on). Returns false, writing nothing, when the line no longer holds that
+	// step (the note changed after the sidebar last drew it).
+	async toggleStep(file: TFile, line: number, text: string): Promise<boolean> {
+		let written: string | null = null;
+		await this.writeNoteContent(file, (current) => {
+			written = toggleStep(current, line, text);
+			return written;
+		});
+		if (written === null) return false;
+		await this.handleFileContent(file, written);
+		return true;
 	}
 
 	async stopActiveSession() {
@@ -649,7 +702,8 @@ export class SessionManager {
 	// stale snapshot, so callers never need to thread content through.
 	private async writeNoteContent(
 		file: TFile,
-		mutate: (current: string) => string,
+		// Returning null leaves the note untouched (no write at all).
+		mutate: (current: string) => string | null,
 		// skipRead: for a caller whose mutate() ignores `current` entirely
 		// (a full overwrite) — skips the disk read of content that's about to
 		// be discarded anyway. Only safe when no editor has the file open,
@@ -660,11 +714,13 @@ export class SessionManager {
 	): Promise<void> {
 		const editor = this.editorAccess.getOpenEditor(file.path);
 		if (editor) {
-			editor.setValue(mutate(editor.getValue()));
+			const next = mutate(editor.getValue());
+			if (next !== null) editor.setValue(next);
 			return;
 		}
 		const current = skipRead ? '' : await this.vault.read(file);
-		await this.vault.modify(file, mutate(current));
+		const next = mutate(current);
+		if (next !== null) await this.vault.modify(file, next);
 	}
 
 	// Only worth attaching a click-to-open target once the output file

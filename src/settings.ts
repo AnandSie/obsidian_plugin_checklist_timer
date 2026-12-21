@@ -22,6 +22,15 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 	getSettingDefinitions(): SettingDefinitionItem[] {
 		return [
 			{
+				name: 'Checklist tag',
+				desc: 'A list shows in the checklist sidebar when the line right above it contains this tag. A list with the timed checklist tag shows there too.',
+				control: {
+					type: 'text',
+					key: 'checklistTag',
+					placeholder: DEFAULT_SETTINGS.checklistTag,
+				},
+			},
+			{
 				name: 'Timed checklist tag',
 				desc: 'A checklist is timed when the line right above it contains this tag.',
 				control: {
@@ -129,6 +138,9 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 	// plugin.saveSettings() so both paths behave identically.
 	setControlValue(key: string, value: unknown): void | Promise<void> {
 		switch (key) {
+			case 'checklistTag':
+				this.plugin.settings.checklistTag = (value as string).trim() || DEFAULT_SETTINGS.checklistTag;
+				break;
 			case 'timedTag':
 				this.plugin.settings.timedTag = (value as string).trim() || DEFAULT_SETTINGS.timedTag;
 				break;
@@ -174,6 +186,21 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 
 		containerEl.empty();
+
+		new Setting(containerEl)
+			.setName('Checklist tag')
+			.setDesc(
+				'A list shows in the checklist sidebar when the line right above it contains this tag. A list with the timed checklist tag shows there too.',
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder(DEFAULT_SETTINGS.checklistTag)
+					.setValue(this.plugin.settings.checklistTag)
+					.onChange(async (value) => {
+						this.plugin.settings.checklistTag = value.trim() || DEFAULT_SETTINGS.checklistTag;
+						await this.plugin.saveSettings();
+					}),
+			);
 
 		new Setting(containerEl)
 			.setName('Timed checklist tag')

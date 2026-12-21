@@ -1,0 +1,317 @@
+import {
+	Component,
+	ItemView,
+	Keymap,
+	MarkdownRenderer,
+	MarkdownView,
+	Notice,
+	TFile,
+	WorkspaceLeaf,
+	debounce,
+	setIcon,
+} from 'obsidian';
+import type { SessionManager } from './session-manager';
+import type { ChecklistTimerSettings } from './settings-schema';
+import { buildSidebar, SidebarGroup, SidebarNote, SidebarStep } from './utils/sidebar-model';
+
+// The checklist sidebar: every checklist in the vault, grouped by note, with
+// the run's step times next to its steps. See
+// docs/adr/0001-own-checklist-sidebar.md. What to show is worked out in
+// utils/sidebar-model.ts; this file only draws it and handles clicks.
+
+export const CHECKLIST_SIDEBAR_VIEW_TYPE = 'checklist-timer-sidebar';
+
+const TICK_MS = 1_000;
+
+export interface ChecklistSidebarHost {
+	settings: ChecklistTimerSettings;
+	sessionManager: SessionManager;
+}
+
+export class ChecklistSidebarView extends ItemView {
+	// Note contents as of the last full render, so the per-second tick can
+	// update times without reading notes again.
+	private notes: SidebarNote[] = [];
+	// Time cells by `path:line`, updated in place by the tick.
+	private timeCells = new Map<string, HTMLElement>();
+	// One child Component per render: Dataview's inline queries (and other
+	// post-processors) hang their own children on it, and unloading it on the
+	// next render cleans them up.
+	private renderChild: Component | null = null;
+	// Guards against an older, slower render finishing after a newer one.
+	private renderGeneration = 0;
+	private tickId: number | null = null;
+
+	constructor(
+		leaf: WorkspaceLeaf,
+		private readonly host: ChecklistSidebarHost,
+	) {
+		super(leaf);
+	}
+
+	getViewType(): string {
+		return CHECKLIST_SIDEBAR_VIEW_TYPE;
+	}
+
+	getDisplayText(): string {
+		return 'Checklists';
+	}
+
+	getIcon(): string {
+		return 'list-checks';
+	}
+
+	async onOpen(): Promise<void> {
+		const refresh = debounce(() => void this.refresh(), 300, true);
+		this.registerEvent(this.app.metadataCache.on('changed', refresh));
+		this.registerEvent(this.app.vault.on('delete', refresh));
+		this.registerEvent(this.app.vault.on('rename', refresh));
+		await this.refresh();
+	}
+
+	async onClose(): Promise<void> {
+		this.stopTicker();
+		this.renderChild?.unload();
+		this.renderChild = null;
+	}
+
+	// Rereads the tagged notes and redraws everything.
+	async refresh(): Promise<void> {
+		const generation = ++this.renderGeneration;
+		const notes = await this.readTaggedNotes();
+		if (generation !== this.renderGeneration) return;
+		this.notes = notes;
+		await this.render(generation);
+	}
+
+	// Redraws only the run header and the times; called every second while a
+	// run is going, and when the run starts, pauses or ends.
+	onRunChanged(): void {
+		// A run that started or ended in another note moves which group comes
+		// first, so that needs a full redraw.
+		const runPath = this.host.sessionManager.getActiveRun()?.filePath ?? null;
+		if (runPath !== this.drawnRunPath) {
+			void this.refresh();
+			return;
+		}
+		this.renderHeader();
+		this.updateTimes();
+	}
+
+	// The note whose group was drawn first as holding the run.
+	private drawnRunPath: string | null = null;
+
+	private async readTaggedNotes(): Promise<SidebarNote[]> {
+		const needles = [this.host.settings.checklistTag, this.host.settings.timedTag].map((t) =>
+			t.toLowerCase(),
+		);
+		const files = this.app.vault.getMarkdownFiles().filter((file) => {
+			// The metadata cache knows each note's tags; only notes carrying one
+			// of the two tags are read.
+			const tags = this.app.metadataCache.getFileCache(file)?.tags ?? [];
+			return tags.some((t) => needles.some((needle) => t.tag.toLowerCase().includes(needle)));
+		});
+		return Promise.all(
+			files.map(async (file) => ({
+				path: file.path,
+				title: file.basename,
+				content: await this.app.vault.cachedRead(file),
+			})),
+		);
+	}
+
+	private model(): SidebarGroup[] {
+		const settings = this.host.settings;
+		return buildSidebar(
+			this.notes,
+			{
+				checklistTag: settings.checklistTag,
+				timedTag: settings.timedTag,
+				format: settings.activeTaskTimerFormat,
+			},
+			this.host.sessionManager.getActiveRun(),
+			Date.now(),
+		);
+	}
+
+	private async render(generation: number): Promise<void> {
+		this.renderChild?.unload();
+		const child = new Component();
+		this.renderChild = child;
+		this.addChild(child);
+
+		const root = this.contentEl;
+		const scrollTop = root.scrollTop;
+		root.empty();
+		root.addClass('checklist-timer-sidebar');
+		this.timeCells.clear();
+		root.createDiv({ cls: 'checklist-timer-sidebar-header' });
+		this.renderHeader();
+
+		const groups = this.model();
+		this.drawnRunPath = this.host.sessionManager.getActiveRun()?.filePath ?? null;
+		if (groups.length === 0) {
+			root.createEl('p', {
+				cls: 'checklist-timer-sidebar-empty',
+				text: `No checklists yet. Put ${this.host.settings.checklistTag} on the line above a list of checkboxes.`,
+			});
+		}
+		for (const group of groups) {
+			if (generation !== this.renderGeneration) return;
+			await this.renderGroup(root, group, child);
+		}
+		root.scrollTop = scrollTop;
+		this.syncTicker();
+	}
+
+	private renderHeader(): void {
+		const header = this.contentEl.querySelector<HTMLElement>('.checklist-timer-sidebar-header');
+		if (!header) return;
+		header.empty();
+		const run = this.host.sessionManager.getActiveRun();
+		if (!run) {
+			header.hide();
+			return;
+		}
+		header.show();
+		const title = this.notes.find((note) => note.path === run.filePath)?.title ?? run.filePath;
+		const paused = run.pausedAt !== null;
+		header.createSpan({
+			cls: 'checklist-timer-sidebar-run',
+			text: `${paused ? '⏸' : '⏱'} ${title}`,
+		});
+		this.headerButton(header, paused ? 'play' : 'pause', paused ? 'Resume timer' : 'Pause timer', () =>
+			this.host.sessionManager.togglePause(),
+		);
+		this.headerButton(header, 'square', 'Stop timer', () => {
+			void this.host.sessionManager.stopActiveSession();
+		});
+	}
+
+	private headerButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
+		const button = parent.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': label } });
+		setIcon(button, icon);
+		button.addEventListener('click', onClick);
+	}
+
+	private async renderGroup(root: HTMLElement, group: SidebarGroup, child: Component): Promise<void> {
+		const groupEl = root.createDiv({
+			cls: 'checklist-timer-group',
+			attr: { 'data-path': group.path },
+		});
+		if (group.hasRun) groupEl.addClass('has-run');
+		const heading = groupEl.createDiv({ cls: 'checklist-timer-group-title' });
+		if (group.hasRun) setIcon(heading.createSpan({ cls: 'checklist-timer-group-icon' }), 'timer');
+		heading.createSpan({ text: group.title });
+
+		for (const checklist of group.checklists) {
+			const listEl = groupEl.createDiv({ cls: 'checklist-timer-list' });
+			if (checklist.timed) listEl.addClass('is-timed');
+			for (const step of checklist.steps) {
+				await this.renderStep(listEl, group.path, step, child);
+			}
+		}
+	}
+
+	private async renderStep(
+		listEl: HTMLElement,
+		path: string,
+		step: SidebarStep,
+		child: Component,
+	): Promise<void> {
+		const row = listEl.createDiv({ cls: 'checklist-timer-step' });
+		if (step.checked) row.addClass('is-checked');
+
+		const box = row.createEl('input', { type: 'checkbox', cls: 'task-list-item-checkbox' });
+		box.checked = step.checked;
+		box.addEventListener('click', (evt) => {
+			// The note, not the checkbox, is the source of truth: the redraw
+			// after the write shows the new state.
+			evt.preventDefault();
+			void this.toggle(path, step);
+		});
+
+		const textEl = row.createDiv({ cls: 'checklist-timer-step-text' });
+		await MarkdownRenderer.render(this.app, step.text, textEl, path, child);
+		// A single line renders inside a <p>; unwrap it so the text lines up
+		// with the checkbox.
+		const paragraph = textEl.querySelector(':scope > p');
+		if (paragraph && textEl.childElementCount === 1) {
+			paragraph.replaceWith(...Array.from(paragraph.childNodes));
+		}
+		textEl.addEventListener('click', (evt) => this.onTextClick(evt, path, step.line));
+
+		const time = row.createDiv({ cls: 'checklist-timer-step-time', text: step.time ?? '' });
+		time.toggleClass('is-live', step.live);
+		this.timeCells.set(`${path}:${step.line}`, time);
+	}
+
+	private async toggle(path: string, step: SidebarStep): Promise<void> {
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) return;
+		const done = await this.host.sessionManager.toggleStep(file, step.line, step.text);
+		if (!done) {
+			new Notice('Checklist timer: that step changed in the note; the sidebar is updated.');
+			await this.refresh();
+		}
+	}
+
+	private onTextClick(evt: MouseEvent, path: string, line: number): void {
+		const target = evt.target as HTMLElement;
+		// External links open the browser on their own.
+		if (target.closest('a.external-link')) return;
+		evt.preventDefault();
+		const internal = target.closest('a.internal-link');
+		const href = internal?.getAttribute('data-href') ?? internal?.getAttribute('href');
+		if (href) {
+			void this.app.workspace.openLinkText(href, path, Keymap.isModEvent(evt));
+			return;
+		}
+		void this.jumpTo(path, line, evt);
+	}
+
+	// Opens the note with the cursor on the step's line.
+	private async jumpTo(path: string, line: number, evt: MouseEvent): Promise<void> {
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) return;
+		const leaf = this.app.workspace.getLeaf(Keymap.isModEvent(evt));
+		await leaf.openFile(file);
+		const view = leaf.view;
+		if (view instanceof MarkdownView && view.getMode() === 'source') {
+			view.editor.setCursor({ line, ch: 0 });
+			view.editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
+		}
+	}
+
+	private updateTimes(): void {
+		for (const group of this.model()) {
+			for (const checklist of group.checklists) {
+				for (const step of checklist.steps) {
+					const cell = this.timeCells.get(`${group.path}:${step.line}`);
+					if (!cell) continue;
+					cell.setText(step.time ?? '');
+					cell.toggleClass('is-live', step.live);
+				}
+			}
+		}
+		this.syncTicker();
+	}
+
+	// Ticks only while a run is going and not paused.
+	private syncTicker(): void {
+		const run = this.host.sessionManager.getActiveRun();
+		if (run && run.pausedAt === null) {
+			if (this.tickId === null) {
+				this.tickId = window.setInterval(() => this.updateTimes(), TICK_MS);
+			}
+		} else {
+			this.stopTicker();
+		}
+	}
+
+	private stopTicker(): void {
+		if (this.tickId === null) return;
+		window.clearInterval(this.tickId);
+		this.tickId = null;
+	}
+}

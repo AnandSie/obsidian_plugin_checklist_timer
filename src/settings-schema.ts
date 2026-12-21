@@ -5,6 +5,10 @@ import { TimeFormat } from './utils/format';
 // tested without a real Obsidian environment. The UI (ChecklistTimerSettingTab
 // in settings.ts) does need real Obsidian classes and is not unit tested.
 export interface ChecklistTimerSettings {
+	// A list is a checklist, shown in the checklist sidebar, when the line
+	// immediately above it contains this tag (same convention as the Checklist
+	// plugin). The timed tag alone also makes a list a checklist.
+	checklistTag: string;
 	// A checklist is timed when the line immediately above it contains this
 	// tag (same convention as the Checklist plugin). See docs/design.md.
 	timedTag: string;
@@ -56,6 +60,7 @@ export interface ChecklistTimerSettings {
 }
 
 export const DEFAULT_SETTINGS: ChecklistTimerSettings = {
+	checklistTag: '#checklist',
 	timedTag: '#Timed',
 	startTag: '#Start',
 	autoSwitchSessions: true,

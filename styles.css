@@ -18,3 +18,84 @@
 	background-color: var(--interactive-accent);
 	border-radius: inherit;
 }
+
+/* Checklist sidebar (checklist-sidebar.ts) */
+.checklist-timer-sidebar-header {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	padding-bottom: var(--size-4-2);
+	margin-bottom: var(--size-4-2);
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.checklist-timer-sidebar-run {
+	flex: 1;
+	font-weight: var(--font-semibold);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.checklist-timer-sidebar-empty {
+	color: var(--text-muted);
+}
+
+.checklist-timer-group {
+	margin-bottom: var(--size-4-4);
+}
+
+.checklist-timer-group-title {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	font-weight: var(--font-semibold);
+	margin-bottom: var(--size-4-1);
+}
+
+.checklist-timer-group.has-run .checklist-timer-group-title {
+	color: var(--text-accent);
+}
+
+.checklist-timer-group-icon {
+	display: flex;
+}
+
+.checklist-timer-list + .checklist-timer-list {
+	margin-top: var(--size-4-2);
+}
+
+.checklist-timer-step {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--size-4-2);
+	padding: var(--size-2-1) 0;
+}
+
+.checklist-timer-step .task-list-item-checkbox {
+	flex: none;
+	margin: 0.2em 0 0 0;
+	cursor: pointer;
+}
+
+.checklist-timer-step-text {
+	flex: 1;
+	min-width: 0;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+
+.checklist-timer-step.is-checked .checklist-timer-step-text {
+	color: var(--text-muted);
+	text-decoration: line-through;
+}
+
+.checklist-timer-step-time {
+	flex: none;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.checklist-timer-step-time.is-live {
+	color: var(--text-accent);
+}

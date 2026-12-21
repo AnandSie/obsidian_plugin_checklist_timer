@@ -15,6 +15,7 @@ import { SessionManager } from './session-manager';
 import { EditorAccess, OpenEditor, VaultAccess } from './timer-port';
 import { formatElapsed, formatStatusBar } from './utils/format';
 import { computeBarFractions, OUTPUT_NOTE_MARKER, parseDurationMs } from './utils/duration-bars';
+import { CHECKLIST_SIDEBAR_VIEW_TYPE, ChecklistSidebarView } from './checklist-sidebar';
 
 // Status bar tick cadence. formatElapsed only changes visibly every minute
 // for the 'hh:mm' format, but ticking every second regardless is simpler
@@ -50,7 +51,10 @@ export default class ChecklistTimerPlugin extends Plugin {
 		this.sessionManager = new SessionManager(
 			this.vaultAccess(),
 			this.settings,
-			() => this.updateActiveTaskStatusBar(),
+			() => {
+				this.updateActiveTaskStatusBar();
+				for (const view of this.sidebarViews()) view.onRunChanged();
+			},
 			(message, options) => {
 				const notice = new Notice(message, options?.durationMs);
 				const file = options?.outputFile;
@@ -80,8 +84,18 @@ export default class ChecklistTimerPlugin extends Plugin {
 			this.editorAccess(),
 		);
 
-		this.addRibbonIcon('timer', 'Stop checklist timer', () => {
-			void this.sessionManager.stopActiveSession();
+		this.registerView(CHECKLIST_SIDEBAR_VIEW_TYPE, (leaf) => new ChecklistSidebarView(leaf, this));
+
+		this.addRibbonIcon('list-checks', 'Open checklists', () => {
+			void this.openSidebar();
+		});
+
+		this.addCommand({
+			id: 'open-checklist-sidebar',
+			name: 'Open checklists',
+			callback: () => {
+				void this.openSidebar();
+			},
 		});
 
 		this.addCommand({
@@ -168,6 +182,23 @@ export default class ChecklistTimerPlugin extends Plugin {
 
 	onunload() {
 		this.stopActiveTaskTicker();
+	}
+
+	// Opens the checklist sidebar in the right sidebar, or shows it if it's
+	// already open.
+	private async openSidebar() {
+		const existing = this.app.workspace.getLeavesOfType(CHECKLIST_SIDEBAR_VIEW_TYPE)[0];
+		const leaf = existing ?? this.app.workspace.getRightLeaf(false);
+		if (!leaf) return;
+		if (!existing) await leaf.setViewState({ type: CHECKLIST_SIDEBAR_VIEW_TYPE, active: true });
+		this.app.workspace.setActiveLeaf(leaf, { focus: true });
+	}
+
+	private sidebarViews(): ChecklistSidebarView[] {
+		return this.app.workspace
+			.getLeavesOfType(CHECKLIST_SIDEBAR_VIEW_TYPE)
+			.map((leaf) => leaf.view)
+			.filter((view): view is ChecklistSidebarView => view instanceof ChecklistSidebarView);
 	}
 
 	private resolveFile(info: MarkdownView | MarkdownFileInfo): TFile | null {
@@ -326,5 +357,6 @@ export default class ChecklistTimerPlugin extends Plugin {
 		await this.saveData(this.settings);
 		this.sessionManager.updateSettings(this.settings);
 		this.updateActiveTaskStatusBar();
+		for (const view of this.sidebarViews()) void view.refresh();
 	}
 }

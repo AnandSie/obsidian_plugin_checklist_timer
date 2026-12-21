@@ -87,3 +87,53 @@ export function uncheckBlock(content: string, block: ChecklistBlock): string {
 	}
 	return lines.join('\n');
 }
+
+export interface FoundChecklist {
+	block: ChecklistBlock;
+	timed: boolean;
+}
+
+// Every checklist in a note: a block whose line directly above carries the
+// checklist tag or the timed tag. Every timed checklist is also a checklist,
+// so the timed tag alone is enough (see GLOSSARY.md). Matched like
+// findTimedBlocks: case-insensitive substring of that line.
+export function findChecklists(
+	content: string,
+	checklistTag: string,
+	timedTag: string,
+): FoundChecklist[] {
+	const lines = content.split('\n');
+	const checklistNeedle = checklistTag.toLowerCase();
+	const timedNeedle = timedTag.toLowerCase();
+	const found: FoundChecklist[] = [];
+	for (const block of parseChecklistBlocks(content)) {
+		const above = lines[block.startLine - 1]?.toLowerCase();
+		if (above === undefined) continue;
+		const timed = above.includes(timedNeedle);
+		if (timed || above.includes(checklistNeedle)) found.push({ block, timed });
+	}
+	return found;
+}
+
+// Flips one step's checkbox, for a tick that doesn't come from the editor
+// (the checklist sidebar). Returns the new line, or null when the line no
+// longer holds that step (the note changed since the caller last read it),
+// so a stale click never ticks the wrong step.
+export function toggleStepLine(line: string, expectedText: string): string | null {
+	const match = CHECKLIST_LINE.exec(line);
+	if (!match || match[2]?.trim() !== expectedText) return null;
+	return match[1] === ' '
+		? line.replace(/^(-\s\[) (\])/, '$1x$2')
+		: line.replace(/^(-\s\[)[xX](\])/, '$1 $2');
+}
+
+// toggleStepLine applied to a whole note; null when it refuses.
+export function toggleStep(content: string, line: number, expectedText: string): string | null {
+	const lines = content.split('\n');
+	const current = lines[line];
+	if (current === undefined) return null;
+	const toggled = toggleStepLine(current, expectedText);
+	if (toggled === null) return null;
+	lines[line] = toggled;
+	return lines.join('\n');
+}
