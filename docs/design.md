@@ -24,9 +24,10 @@ This is a **process-insight tool**, not a general time tracker:
 - It is **not** a Pomodoro timer.
 - It is **not** an invoicing/billable-hours tool. (It _could_ be abused for
   that, but there are better tools for that job — not a design goal here.)
-- It does not try to replace or wrap the Checklist / Checklist Reset plugins. It
-  runs in parallel with the same tag-based convention they use to identify
-  checklists, but is otherwise independent.
+- It uses the same tag-based convention as the Checklist / Checklist Reset
+  plugins to identify checklists. It has its own checklist sidebar, which
+  replaces the Checklist plugin's sidebar on desktop: see
+  `docs/adr/0001-own-checklist-sidebar.md`.
 
 ## Core concept
 

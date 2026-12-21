@@ -23,6 +23,14 @@ decision rather than a silent resolve in a later PR.
   today (the tag match is a substring check); only the output side is missing.
   Grouping by the `source` property covers the author's one-note-per-checklist
   setup, so this waits.
+- Checklist sidebar features the Checklist plugin has beyond the minimum:
+  collapsing a group, every unchecked item in the vault (not just tagged lists),
+  only the active file, grouping by tag, subgroups, sort order, an include-files
+  filter, a compact look, and hiding tags. The minimum is tagged lists, grouped
+  by page, checked steps shown, live updates, click to jump to the step's line.
+- Mobile support. `isDesktopOnly` covers the whole plugin, so the timer would
+  run on mobile too; mobile has no status bar, so pause/resume would live only
+  in the sidebar; the incremental run note writes are untested on mobile.
 
 ## Upkeep
 
