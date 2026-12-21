@@ -23,6 +23,9 @@ import { buildSidebar, SidebarGroup, SidebarNote, SidebarStep } from './utils/si
 export const CHECKLIST_SIDEBAR_VIEW_TYPE = 'checklist-timer-sidebar';
 
 const TICK_MS = 1_000;
+// How long a step's row flashes once its time is recorded; matches the
+// checklist-timer-recorded animation in styles.css.
+const FLASH_MS = 1_500;
 
 export interface ChecklistSidebarHost {
 	settings: ChecklistTimerSettings;
@@ -42,6 +45,12 @@ export class ChecklistSidebarView extends ItemView {
 	// Guards against an older, slower render finishing after a newer one.
 	private renderGeneration = 0;
 	private tickId: number | null = null;
+	// Steps (`path:line`) seen with a recorded time in the run in progress, to
+	// spot the one that was just recorded; null while no run is going.
+	private knownRecorded: Set<string> | null = null;
+	// When each step's time was recorded, for the flash. Survives redraws, so
+	// a redraw mid-flash carries on instead of restarting it.
+	private recordedAt = new Map<string, number>();
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -91,6 +100,11 @@ export class ChecklistSidebarView extends ItemView {
 		this.stopTicker();
 		this.renderChild?.unload();
 		this.renderChild = null;
+	}
+
+	// On screen now: its sidebar is expanded and it is the tab shown there.
+	isVisible(): boolean {
+		return this.containerEl.isShown();
 	}
 
 	// Rereads the tagged notes and redraws everything.
@@ -180,6 +194,7 @@ export class ChecklistSidebarView extends ItemView {
 		this.renderHeader();
 
 		const groups = this.model();
+		this.noteRecorded(groups);
 		this.drawnRunPath = this.host.sessionManager.getActiveRun()?.filePath ?? null;
 		if (groups.length === 0) {
 			// Hidden because they're all done, or none exist at all?
@@ -310,6 +325,49 @@ export class ChecklistSidebarView extends ItemView {
 		const time = row.createDiv({ cls: 'checklist-timer-step-time', text: step.time ?? '' });
 		time.toggleClass('is-live', step.live);
 		this.timeCells.set(`${path}:${step.line}`, time);
+		this.flashIfRecent(row, `${path}:${step.line}`);
+	}
+
+	// Finds steps whose time was recorded since the last look.
+	private noteRecorded(groups: SidebarGroup[]): void {
+		if (!this.host.sessionManager.getActiveRun()) {
+			this.knownRecorded = null;
+			this.recordedAt.clear();
+			return;
+		}
+		const now = new Set<string>();
+		for (const group of groups) {
+			for (const checklist of group.checklists) {
+				for (const step of checklist.steps) {
+					if (step.time !== null && !step.live) now.add(`${group.path}:${step.line}`);
+				}
+			}
+		}
+		// The first look at a run (sidebar opened mid-run) flashes nothing.
+		if (this.knownRecorded) {
+			for (const key of now) {
+				if (!this.knownRecorded.has(key)) this.recordedAt.set(key, Date.now());
+			}
+		}
+		this.knownRecorded = now;
+	}
+
+	private flashIfRecent(row: HTMLElement, key: string): void {
+		const at = this.recordedAt.get(key);
+		if (at === undefined) return;
+		const elapsed = Date.now() - at;
+		if (elapsed >= FLASH_MS || row.hasClass('is-recorded')) return;
+		// A negative delay picks the animation up where it was before a redraw.
+		row.style.animationDelay = `-${elapsed}ms`;
+		row.addClass('is-recorded');
+		// The time pill's shorter animation bubbles up too; only the row's own
+		// ends the flash.
+		const end = (evt: AnimationEvent) => {
+			if (evt.target !== row) return;
+			row.removeClass('is-recorded');
+			row.removeEventListener('animationend', end);
+		};
+		row.addEventListener('animationend', end);
 	}
 
 	private async toggle(path: string, step: SidebarStep): Promise<void> {
@@ -350,7 +408,9 @@ export class ChecklistSidebarView extends ItemView {
 	}
 
 	private updateTimes(): void {
-		for (const group of this.model()) {
+		const groups = this.model();
+		this.noteRecorded(groups);
+		for (const group of groups) {
 			for (const checklist of group.checklists) {
 				for (const step of checklist.steps) {
 					const cell = this.timeCells.get(`${group.path}:${step.line}`);
@@ -358,6 +418,7 @@ export class ChecklistSidebarView extends ItemView {
 					cell.setText(step.time ?? '');
 					cell.toggleClass('is-live', step.live);
 					cell.parentElement?.toggleClass('is-current', step.live);
+					if (cell.parentElement) this.flashIfRecent(cell.parentElement, `${group.path}:${step.line}`);
 					if (step.live) this.headerTimeEl?.setText(step.time ?? '');
 				}
 			}

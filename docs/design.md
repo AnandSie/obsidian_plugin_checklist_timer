@@ -314,6 +314,15 @@ on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   completed checklists** is on (default off, as in the Checklist plugin); the
   checklist holding the run in progress never does. Timed checklists with reset
   on completion are unchecked at the end, so this mostly affects untimed ones.
+- Notices: Obsidian shows them top-right, where the sidebar sits, and has no API
+  to move them (a CSS override would move every plugin's notices). So the
+  routine ones (run started, a step's time, paused, resumed) follow a **Step
+  notices** setting: by default they appear only while the sidebar isn't on
+  screen, since it shows the same; _Always_ and _Never_ are the other choices.
+  The finish notice and warnings always appear: the finish notice is the way to
+  the result, and without warnings a check-off that wasn't timed would go
+  unnoticed. Instead of the step notice, a step's row flashes briefly in the
+  sidebar when its time is recorded.
 - The note holding the run comes first and is marked; other notes are sorted by
   name.
 - Clicking a step's text jumps to its line; links inside it open their target.

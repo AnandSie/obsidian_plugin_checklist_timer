@@ -208,7 +208,7 @@ export class SessionManager {
 		session.pausedAt = this.now();
 		this.notify(
 			`⏸️ "${session.title}" paused — run "Resume active timer" or check off the next step to continue`,
-			this.resultFileOptions(session),
+			this.routineOptions(session),
 		);
 		this.onStatusChange();
 	}
@@ -229,7 +229,7 @@ export class SessionManager {
 			return;
 		}
 		this.applyPauseOffset(session);
-		this.notify(`▶️ "${session.title}" resumed`, this.resultFileOptions(session));
+		this.notify(`▶️ "${session.title}" resumed`, this.routineOptions(session));
 		this.onStatusChange();
 	}
 
@@ -437,7 +437,7 @@ export class SessionManager {
 
 		const wrote = await this.appendItem(session, item.text, duration);
 		if (wrote) {
-			this.notify(`⏱ ${formatDuration(duration)} - ${item.text}`, this.resultFileOptions(session));
+			this.notify(`⏱ ${formatDuration(duration)} - ${item.text}`, this.routineOptions(session));
 		}
 
 		if (index === block.items.length - 1) {
@@ -507,7 +507,7 @@ export class SessionManager {
 			pausedAt: null,
 			pausedMs: 0,
 		};
-		this.notify(`▶️ "${title}" started`);
+		this.notify(`▶️ "${title}" started`, { routine: true });
 		this.onStatusChange();
 	}
 
@@ -770,5 +770,11 @@ export class SessionManager {
 	// point to yet.
 	private resultFileOptions(session: ActiveSession): NotifyOptions | undefined {
 		return session.outputFile ? { outputFile: session.outputFile } : undefined;
+	}
+
+	// For the notices the checklist sidebar makes redundant (see
+	// NotifyOptions.routine).
+	private routineOptions(session: ActiveSession): NotifyOptions {
+		return { ...this.resultFileOptions(session), routine: true };
 	}
 }

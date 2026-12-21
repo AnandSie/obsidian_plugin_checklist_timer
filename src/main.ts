@@ -16,6 +16,7 @@ import { EditorAccess, OpenEditor, VaultAccess } from './timer-port';
 import { formatElapsed, formatStatusBar } from './utils/format';
 import { computeBarFractions, OUTPUT_NOTE_MARKER, parseDurationMs } from './utils/duration-bars';
 import { CHECKLIST_SIDEBAR_VIEW_TYPE, ChecklistSidebarView } from './checklist-sidebar';
+import { shouldShowNotice } from './utils/notices';
 
 // Status bar tick cadence. formatElapsed only changes visibly every minute
 // for the 'hh:mm' format, but ticking every second regardless is simpler
@@ -56,6 +57,8 @@ export default class ChecklistTimerPlugin extends Plugin {
 				for (const view of this.sidebarViews()) view.onRunChanged();
 			},
 			(message, options) => {
+				const sidebarVisible = this.sidebarViews().some((view) => view.isVisible());
+				if (!shouldShowNotice(options?.routine ?? false, this.settings.stepNotices, sidebarVisible)) return;
 				const notice = new Notice(message, options?.durationMs);
 				const file = options?.outputFile;
 				if (!file) return;

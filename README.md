@@ -74,6 +74,9 @@ it had timed) and the second starts — this is configurable.
 
 - **Checklist tag** — marks a list as a checklist for the sidebar (default
   `#checklist`, matched case-insensitively).
+- **Step notices** — when the notices for a run starting, each step's time,
+  pause and resume appear: when the sidebar is hidden (default; it shows the
+  same), always, or never. The finish notice and warnings always appear.
 - **Show completed checklists** — keep fully checked checklists in the sidebar
   (default off).
 - **Timed checklist tag** — marks a checklist as timed (default `#Timed`,

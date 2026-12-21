@@ -1888,3 +1888,33 @@ describe('SessionManager — toggleStep (a tick from the checklist sidebar)', ()
 		assert.equal(vault.disk.get(file.path), '#checklist\n- [ ] Renamed\n');
 	});
 });
+
+describe('SessionManager — routine notices', () => {
+	it('marks start, step, pause and resume notices as routine, and the finish notice and warnings not', async () => {
+		const vault = new FakeVault();
+		const clock = new FakeClock();
+		const { manager, notices, noticeOptions } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+		clock.advance(1_000);
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+		manager.pauseSession();
+		manager.resumeSession();
+		manager.pauseSession();
+		manager.pauseSession(); // warning: already paused
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [x] Three\n');
+
+		const routine = notices.filter((_, i) => noticeOptions[i]?.routine === true);
+		assert.deepEqual(routine, [
+			'▶️ "Week Plan" started',
+			'⏱ 00:00:01 - Two',
+			'⏸️ "Week Plan" paused — run "Resume active timer" or check off the next step to continue',
+			'▶️ "Week Plan" resumed',
+			'⏸️ "Week Plan" paused — run "Resume active timer" or check off the next step to continue',
+			'⏱ 00:00:00 - Three',
+		]);
+		assert.ok(notices.some((n, i) => n.startsWith('✅') && noticeOptions[i]?.routine !== true));
+		assert.ok(notices.some((n, i) => n.includes('already paused') && noticeOptions[i]?.routine !== true));
+	});
+});

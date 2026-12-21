@@ -275,3 +275,45 @@
 	color: var(--text-on-accent);
 	font-weight: var(--font-semibold);
 }
+
+/* A step's row flashes once its time is recorded (FLASH_MS in
+   checklist-sidebar.ts), standing in for the step notice while the sidebar
+   is on screen. */
+@keyframes checklist-timer-recorded {
+	from {
+		background-color: rgba(var(--interactive-accent-rgb), 0.35);
+	}
+	to {
+		background-color: transparent;
+	}
+}
+
+@keyframes checklist-timer-recorded-time {
+	0% {
+		transform: scale(1);
+	}
+	25% {
+		transform: scale(1.18);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+.checklist-timer-step.is-recorded {
+	animation: checklist-timer-recorded 1.5s ease-out;
+}
+
+.checklist-timer-step.is-recorded .checklist-timer-step-time {
+	animation: checklist-timer-recorded-time 0.6s ease-out;
+	background-color: rgba(var(--interactive-accent-rgb), 0.25);
+	color: var(--text-accent);
+	font-weight: var(--font-semibold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.checklist-timer-step.is-recorded,
+	.checklist-timer-step.is-recorded .checklist-timer-step-time {
+		animation-duration: 1ms;
+	}
+}

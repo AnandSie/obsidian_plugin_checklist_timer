@@ -1,5 +1,8 @@
 import { TimeFormat } from './utils/format';
 
+// When the routine progress notices appear (see NotifyOptions.routine).
+export type StepNotices = 'sidebar-hidden' | 'always' | 'never';
+
 // Plain data shape for settings, kept free of any Obsidian runtime import so
 // it (and anything that only needs it, like SessionManager) can be unit
 // tested without a real Obsidian environment. The UI (ChecklistTimerSettingTab
@@ -12,6 +15,10 @@ export interface ChecklistTimerSettings {
 	// When false (default), a checklist whose steps are all checked drops out
 	// of the checklist sidebar, as in the Checklist plugin.
 	showCompletedChecklists: boolean;
+	// When the routine notices (run started, a step's time, paused, resumed)
+	// appear. Default 'sidebar-hidden': the checklist sidebar shows the same
+	// thing, and the notices appear in the same top-right corner it sits in.
+	stepNotices: StepNotices;
 	// A checklist is timed when the line immediately above it contains this
 	// tag (same convention as the Checklist plugin). See docs/design.md.
 	timedTag: string;
@@ -65,6 +72,7 @@ export interface ChecklistTimerSettings {
 export const DEFAULT_SETTINGS: ChecklistTimerSettings = {
 	checklistTag: '#checklist',
 	showCompletedChecklists: false,
+	stepNotices: 'sidebar-hidden',
 	timedTag: '#Timed',
 	startTag: '#Start',
 	autoSwitchSessions: true,

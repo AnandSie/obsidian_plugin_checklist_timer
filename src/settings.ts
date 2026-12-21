@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, Setting, SettingDefinitionItem } from 'obsidian';
 import ChecklistTimerPlugin from './main';
-import { ChecklistTimerSettings, DEFAULT_SETTINGS } from './settings-schema';
+import { ChecklistTimerSettings, DEFAULT_SETTINGS, StepNotices } from './settings-schema';
 import { TimeFormat } from './utils/format';
 
 export type { ChecklistTimerSettings };
@@ -36,6 +36,19 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 				control: {
 					type: 'toggle',
 					key: 'showCompletedChecklists',
+				},
+			},
+			{
+				name: 'Step notices',
+				desc: "Notices for a run starting, each step's time, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
+				control: {
+					type: 'dropdown',
+					key: 'stepNotices',
+					options: {
+						'sidebar-hidden': 'When the sidebar is hidden',
+						always: 'Always',
+						never: 'Never',
+					},
 				},
 			},
 			{
@@ -152,6 +165,9 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			case 'showCompletedChecklists':
 				this.plugin.settings.showCompletedChecklists = value as boolean;
 				break;
+			case 'stepNotices':
+				this.plugin.settings.stepNotices = value as StepNotices;
+				break;
 			case 'timedTag':
 				this.plugin.settings.timedTag = (value as string).trim() || DEFAULT_SETTINGS.timedTag;
 				break;
@@ -223,6 +239,23 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 					this.plugin.settings.showCompletedChecklists = value;
 					await this.plugin.saveSettings();
 				}),
+			);
+
+		new Setting(containerEl)
+			.setName('Step notices')
+			.setDesc(
+				"Notices for a run starting, each step's time, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
+			)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption('sidebar-hidden', 'When the sidebar is hidden')
+					.addOption('always', 'Always')
+					.addOption('never', 'Never')
+					.setValue(this.plugin.settings.stepNotices)
+					.onChange(async (value) => {
+						this.plugin.settings.stepNotices = value as StepNotices;
+						await this.plugin.saveSettings();
+					}),
 			);
 
 		new Setting(containerEl)
