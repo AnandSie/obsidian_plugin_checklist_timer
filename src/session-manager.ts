@@ -452,6 +452,20 @@ export class SessionManager {
 	// on). Returns false, writing nothing, when the line no longer holds that
 	// step (the note changed after the sidebar last drew it).
 	async toggleStep(file: TFile, line: number, text: string): Promise<boolean> {
+		// One tick at a time: each reads the note and writes it back, so two
+		// overlapping ticks would otherwise both start from the same content
+		// and the second write would drop the first tick.
+		const result = this.toggleQueue.then(() => this.toggleStepNow(file, line, text));
+		this.toggleQueue = result.then(
+			() => undefined,
+			() => undefined,
+		);
+		return result;
+	}
+
+	private toggleQueue: Promise<void> = Promise.resolve();
+
+	private async toggleStepNow(file: TFile, line: number, text: string): Promise<boolean> {
 		let written: string | null = null;
 		await this.writeNoteContent(file, (current) => {
 			written = toggleStep(current, line, text);
@@ -707,6 +721,14 @@ export class SessionManager {
 	private async resetChecklistBlock(file: TFile, block: ChecklistBlock) {
 		try {
 			await this.writeNoteContent(file, (current) => uncheckBlock(current, block));
+			// Record the reset as this block's state straight away. Otherwise the
+			// cache still says "all checked" until the write's own editor or
+			// vault event arrives, and a tick before then (quick in the
+			// checklist sidebar) is compared against that and missed.
+			this.blockStateCache.set(
+				this.blockKey(file, block),
+				block.items.map((item) => ({ checked: false, text: item.text })),
+			);
 		} catch (err) {
 			this.notify(`Checklist timer: failed to reset checklist in ${file.path} (${String(err)})`);
 		}

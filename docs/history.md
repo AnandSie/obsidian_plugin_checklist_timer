@@ -18,6 +18,20 @@ Read before touching check-off detection (`processBlock`) or any note write
 
 ## Fixed
 
+- **A tick right after a run reset its checklist was missed.** The reset wrote
+  the unchecked list, but `blockStateCache` still held "all checked" until the
+  write's own editor or vault event came back. A tick in between (easy from the
+  checklist sidebar) was diffed against "all checked", so the start step read as
+  unchanged and no run started. Fix: `resetChecklistBlock` records the unchecked
+  state in the cache as soon as it has written.
+- **Quick ticks in the checklist sidebar overwrote each other.** Each
+  `toggleStep` reads the note and writes it back; two overlapping ticks read the
+  same content and the second write dropped the first tick. Fix: sidebar ticks
+  run one at a time (`toggleQueue`). The sidebar also showed a tick only after
+  Obsidian re-indexed the note, and redrew a note open in a pane from its saved
+  file, which could briefly undo a tick still unsaved in the editor; it now
+  shows the tick at once and reads open notes from their editor.
+
 - **Inserting/deleting a checklist item mid-run recorded phantom timings.**
   Check-off detection in `processBlock` (session-manager.ts) was a purely
   positional diff: slot N is "newly checked" iff its checked-boolean went

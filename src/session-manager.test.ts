@@ -1846,6 +1846,39 @@ describe('SessionManager — toggleStep (a tick from the checklist sidebar)', ()
 		assert.ok(notices.includes('▶️ "Week Plan" started'));
 	});
 
+	it('starts a new run on the first tick after a finished run reset the checklist', async () => {
+		const { manager, notices } = makeManager(vault, clock, { resetOnCompletion: true });
+		const file = sourceFile('Week Plan.md');
+		vault.disk.set(file.path, '#timed\n- [ ] Start\n- [ ] Two\n');
+
+		await manager.toggleStep(file, 1, 'Start');
+		clock.advance(1_000);
+		await manager.toggleStep(file, 2, 'Two');
+		assert.equal(vault.disk.get(file.path), '#timed\n- [ ] Start\n- [ ] Two\n', 'reset after the run');
+		const startsBefore = notices.filter((n) => n.includes('started')).length;
+
+		await manager.toggleStep(file, 1, 'Start');
+		assert.equal(
+			notices.filter((n) => n.includes('started')).length,
+			startsBefore + 1,
+			'the tick after the reset starts a new run',
+		);
+	});
+
+	it('keeps every tick when several come in before the first has finished writing', async () => {
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('List.md');
+		vault.disk.set(file.path, '#checklist\n- [ ] A\n- [ ] B\n- [ ] C\n');
+
+		await Promise.all([
+			manager.toggleStep(file, 1, 'A'),
+			manager.toggleStep(file, 2, 'B'),
+			manager.toggleStep(file, 3, 'C'),
+		]);
+
+		assert.equal(vault.disk.get(file.path), '#checklist\n- [x] A\n- [x] B\n- [x] C\n');
+	});
+
 	it('refuses, and leaves the note alone, when the line no longer holds that step', async () => {
 		const { manager } = makeManager(vault, clock);
 		const file = sourceFile('List.md');

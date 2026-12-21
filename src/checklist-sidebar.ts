@@ -63,7 +63,9 @@ export class ChecklistSidebarView extends ItemView {
 	}
 
 	async onOpen(): Promise<void> {
-		const refresh = debounce(() => void this.refresh(), 300, true);
+		// Not reset by each new event, so a burst of ticks still redraws within
+		// 200 ms instead of waiting for the burst to end.
+		const refresh = debounce(() => void this.refresh(), 200, false);
 		// Only a note that is or was a checklist note changes the sidebar;
 		// skipping the rest saves a redraw (Dataview included) on every typing
 		// pause anywhere in the vault.
@@ -71,6 +73,13 @@ export class ChecklistSidebarView extends ItemView {
 			this.app.metadataCache.on('changed', (file, _data, cache) => {
 				const wasShown = this.notes.some((note) => note.path === file.path);
 				if (wasShown || this.hasChecklistTag(cache.tags)) refresh();
+			}),
+		);
+		// Typing in a note shown here updates it without waiting for a save.
+		this.registerEvent(
+			this.app.workspace.on('editor-change', (_editor, info) => {
+				const path = info.file?.path;
+				if (path && this.notes.some((note) => note.path === path)) refresh();
 			}),
 		);
 		this.registerEvent(this.app.vault.on('delete', refresh));
@@ -120,9 +129,19 @@ export class ChecklistSidebarView extends ItemView {
 			files.map(async (file) => ({
 				path: file.path,
 				title: file.basename,
-				content: await this.app.vault.cachedRead(file),
+				// A note open in a pane can be ahead of the saved file (a tick
+				// written into the editor isn't saved yet), so its editor wins.
+				content: this.openEditorContent(file.path) ?? (await this.app.vault.cachedRead(file)),
 			})),
 		);
+	}
+
+	private openEditorContent(path: string): string | null {
+		for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+			const view = leaf.view;
+			if (view instanceof MarkdownView && view.file?.path === path) return view.editor.getValue();
+		}
+		return null;
 	}
 
 	private hasChecklistTag(tags: TagCache[] | undefined): boolean {
@@ -271,10 +290,10 @@ export class ChecklistSidebarView extends ItemView {
 
 		const box = row.createEl('input', { type: 'checkbox', cls: 'task-list-item-checkbox' });
 		box.checked = step.checked;
-		box.addEventListener('click', (evt) => {
-			// The note, not the checkbox, is the source of truth: the redraw
-			// after the write shows the new state.
-			evt.preventDefault();
+		box.addEventListener('click', () => {
+			// Show the tick at once; the redraw after Obsidian re-reads the note
+			// confirms it (or undoes it, if the write was refused).
+			row.toggleClass('is-checked', box.checked);
 			void this.toggle(path, step);
 		});
 
