@@ -132,14 +132,14 @@ export class ChecklistSidebarView extends ItemView {
 		return (tags ?? []).some((t) => needles.some((needle) => t.tag.toLowerCase().includes(needle)));
 	}
 
-	private model(): SidebarGroup[] {
+	private model(showCompleted = this.host.settings.showCompletedChecklists): SidebarGroup[] {
 		const settings = this.host.settings;
 		return buildSidebar(
 			this.notes,
 			{
 				checklistTag: settings.checklistTag,
 				timedTag: settings.timedTag,
-				format: settings.activeTaskTimerFormat,
+				showCompleted,
 			},
 			this.host.sessionManager.getActiveRun(),
 			Date.now(),
@@ -163,9 +163,13 @@ export class ChecklistSidebarView extends ItemView {
 		const groups = this.model();
 		this.drawnRunPath = this.host.sessionManager.getActiveRun()?.filePath ?? null;
 		if (groups.length === 0) {
+			// Hidden because they're all done, or none exist at all?
+			const allDone = this.model(true).length > 0;
 			root.createEl('p', {
 				cls: 'checklist-timer-sidebar-empty',
-				text: `No checklists yet. Put ${this.host.settings.checklistTag} on the line above a list of checkboxes.`,
+				text: allDone
+					? 'Every checklist is done.'
+					: `No checklists yet. Put ${this.host.settings.checklistTag} on the line above a list of checkboxes.`,
 			});
 		}
 		for (const group of groups) {

@@ -63,6 +63,8 @@ inline queries (`` `= this.file.name` ``) show their result.
   shows its time, and the current step shows a running time. Pause, resume and
   stop sit at the top.
 - Click a step's text to jump to its line in the note.
+- A checklist with every step checked disappears from the sidebar, unless you
+  turn on **Show completed checklists**.
 
 Only one checklist can be timed at a time. If you start a second one while
 another is running, by default the first is stopped automatically (saving what
@@ -72,6 +74,8 @@ it had timed) and the second starts — this is configurable.
 
 - **Checklist tag** — marks a list as a checklist for the sidebar (default
   `#checklist`, matched case-insensitively).
+- **Show completed checklists** — keep fully checked checklists in the sidebar
+  (default off).
 - **Timed checklist tag** — marks a checklist as timed (default `#Timed`,
   matched case-insensitively).
 - **Start item tag** — marks the start item within a timed checklist (default

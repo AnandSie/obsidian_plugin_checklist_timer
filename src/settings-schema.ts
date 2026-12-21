@@ -9,6 +9,9 @@ export interface ChecklistTimerSettings {
 	// immediately above it contains this tag (same convention as the Checklist
 	// plugin). The timed tag alone also makes a list a checklist.
 	checklistTag: string;
+	// When false (default), a checklist whose steps are all checked drops out
+	// of the checklist sidebar, as in the Checklist plugin.
+	showCompletedChecklists: boolean;
 	// A checklist is timed when the line immediately above it contains this
 	// tag (same convention as the Checklist plugin). See docs/design.md.
 	timedTag: string;
@@ -61,6 +64,7 @@ export interface ChecklistTimerSettings {
 
 export const DEFAULT_SETTINGS: ChecklistTimerSettings = {
 	checklistTag: '#checklist',
+	showCompletedChecklists: false,
 	timedTag: '#Timed',
 	startTag: '#Start',
 	autoSwitchSessions: true,

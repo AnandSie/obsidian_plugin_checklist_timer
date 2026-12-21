@@ -31,6 +31,14 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 				},
 			},
 			{
+				name: 'Show completed checklists',
+				desc: 'Keep a checklist in the checklist sidebar once every step is checked. When off, it disappears from the sidebar until a step is unchecked.',
+				control: {
+					type: 'toggle',
+					key: 'showCompletedChecklists',
+				},
+			},
+			{
 				name: 'Timed checklist tag',
 				desc: 'A checklist is timed when the line right above it contains this tag.',
 				control: {
@@ -141,6 +149,9 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			case 'checklistTag':
 				this.plugin.settings.checklistTag = (value as string).trim() || DEFAULT_SETTINGS.checklistTag;
 				break;
+			case 'showCompletedChecklists':
+				this.plugin.settings.showCompletedChecklists = value as boolean;
+				break;
 			case 'timedTag':
 				this.plugin.settings.timedTag = (value as string).trim() || DEFAULT_SETTINGS.timedTag;
 				break;
@@ -200,6 +211,18 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 						this.plugin.settings.checklistTag = value.trim() || DEFAULT_SETTINGS.checklistTag;
 						await this.plugin.saveSettings();
 					}),
+			);
+
+		new Setting(containerEl)
+			.setName('Show completed checklists')
+			.setDesc(
+				'Keep a checklist in the checklist sidebar once every step is checked. When off, it disappears from the sidebar until a step is unchecked.',
+			)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.showCompletedChecklists).onChange(async (value) => {
+					this.plugin.settings.showCompletedChecklists = value;
+					await this.plugin.saveSettings();
+				}),
 			);
 
 		new Setting(containerEl)

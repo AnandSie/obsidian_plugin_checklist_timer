@@ -304,8 +304,16 @@ on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   sidebar drew it is refused (with a notice) rather than ticking the wrong step.
 - Untimed checklists only get the tick: no timing, run note or reset.
 - Times show only for the run in progress: recorded time for steps checked off,
-  a running time for the current one. Pause, resume and stop sit at the top; the
-  status bar timer stays as it was.
+  a running time for the current one. They vanish when the run ends; the run
+  note (opened automatically) is where the result lives. Pause, resume and stop
+  sit at the top; the status bar timer stays as it was.
+- Step times always go down to the second (steps are often under a minute) and
+  add hours, then days, only once reached (`04:12`, `1:05:32`, `2d 3:04:05`),
+  independent of the status bar's format setting, which can hide seconds.
+- A checklist whose steps are all checked drops out of the sidebar unless **Show
+  completed checklists** is on (default off, as in the Checklist plugin); the
+  checklist holding the run in progress never does. Timed checklists with reset
+  on completion are unchecked at the end, so this mostly affects untimed ones.
 - The note holding the run comes first and is marked; other notes are sorted by
   name.
 - Clicking a step's text jumps to its line; links inside it open their target.

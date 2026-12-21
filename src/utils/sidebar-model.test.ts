@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildSidebar } from './sidebar-model';
 import type { ActiveRun } from '../session-manager';
 
-const OPTS = { checklistTag: '#checklist', timedTag: '#timed', format: 'mm:ss' as const };
+const OPTS = { checklistTag: '#checklist', timedTag: '#timed', showCompleted: true };
 
 describe('buildSidebar', () => {
 	it('groups checklists by note, sorted by title, and leaves out notes without one', () => {
@@ -114,5 +114,79 @@ describe('buildSidebar', () => {
 			other?.steps.map((s) => s.time),
 			[null],
 		);
+	});
+
+	it('shows hours once a step passes an hour', () => {
+		const run: ActiveRun = {
+			filePath: 'w.md',
+			blockStartLine: 1,
+			recorded: [],
+			currentIndex: 1,
+			currentStartTime: 0,
+			pausedAt: null,
+		};
+		const steps = buildSidebar(
+			[{ path: 'w.md', title: 'W', content: '#timed\n- [x] Start\n- [ ] Two\n' }],
+			OPTS,
+			run,
+			3_725_000,
+		)[0]?.checklists[0]?.steps;
+
+		assert.equal(steps?.[1]?.time, '1:02:05');
+	});
+
+	describe('hiding completed checklists', () => {
+		const HIDE = { ...OPTS, showCompleted: false };
+
+		it('leaves out a checklist whose steps are all checked, and a note left with none', () => {
+			const groups = buildSidebar(
+				[
+					{ path: 'a.md', title: 'A', content: '#checklist\n- [x] Done\n- [x] Done too\n' },
+					{
+						path: 'b.md',
+						title: 'B',
+						content: '#checklist\n- [x] Done\n\n#checklist\n- [x] Half\n- [ ] Open\n',
+					},
+				],
+				HIDE,
+				null,
+				0,
+			);
+
+			assert.deepEqual(
+				groups.map((g) => [g.title, g.checklists.map((c) => c.steps.map((s) => s.text))]),
+				[['B', [['Half', 'Open']]]],
+			);
+		});
+
+		it('shows completed checklists when the setting is on', () => {
+			const groups = buildSidebar(
+				[{ path: 'a.md', title: 'A', content: '#checklist\n- [x] Done\n' }],
+				OPTS,
+				null,
+				0,
+			);
+
+			assert.equal(groups.length, 1);
+		});
+
+		it('never hides the checklist holding the run in progress', () => {
+			const run: ActiveRun = {
+				filePath: 'w.md',
+				blockStartLine: 1,
+				recorded: [{ index: 1, durationMs: 1_000 }],
+				currentIndex: null,
+				currentStartTime: 0,
+				pausedAt: null,
+			};
+			const groups = buildSidebar(
+				[{ path: 'w.md', title: 'W', content: '#timed\n- [x] Start\n- [x] Last\n' }],
+				HIDE,
+				run,
+				0,
+			);
+
+			assert.equal(groups.length, 1);
+		});
 	});
 });

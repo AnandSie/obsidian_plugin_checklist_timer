@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatDuration, formatElapsed, formatMinutes, formatStatusBar, formatTimestamp, renderFilename, truncateTaskName, yamlQuoted } from './format';
+import { formatDuration, formatElapsed, formatMinutes, formatStatusBar, formatStepTime, formatTimestamp, renderFilename, truncateTaskName, yamlQuoted } from './format';
 
 describe('formatStatusBar', () => {
 	it('shows the running icon and the pause action while running', () => {
@@ -171,5 +171,27 @@ describe('yamlQuoted', () => {
 
 	it('leaves $ sequences untouched', () => {
 		assert.equal(yamlQuoted('cost $& $1'), '"cost $& $1"');
+	});
+});
+
+describe('formatStepTime', () => {
+	it('shows minutes and seconds under an hour', () => {
+		assert.equal(formatStepTime(0), '00:00');
+		assert.equal(formatStepTime(4_999), '00:04');
+		assert.equal(formatStepTime(59 * 60_000 + 59_000), '59:59');
+	});
+
+	it('adds hours from an hour on', () => {
+		assert.equal(formatStepTime(3_600_000), '1:00:00');
+		assert.equal(formatStepTime(23 * 3_600_000 + 5 * 60_000 + 32_000), '23:05:32');
+	});
+
+	it('adds days from a day on', () => {
+		assert.equal(formatStepTime(86_400_000), '1d 0:00:00');
+		assert.equal(formatStepTime(2 * 86_400_000 + 3 * 3_600_000 + 4 * 60_000 + 5_000), '2d 3:04:05');
+	});
+
+	it('never goes below zero', () => {
+		assert.equal(formatStepTime(-5_000), '00:00');
 	});
 });

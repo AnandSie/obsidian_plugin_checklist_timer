@@ -1,6 +1,6 @@
 import type { ActiveRun } from '../session-manager';
 import { findChecklists } from './checklist';
-import { formatElapsed, TimeFormat } from './format';
+import { formatStepTime } from './format';
 
 // What the checklist sidebar shows, worked out without Obsidian so it can be
 // unit tested; ChecklistSidebarView only draws it. See
@@ -41,7 +41,9 @@ export interface SidebarGroup {
 export interface SidebarOptions {
 	checklistTag: string;
 	timedTag: string;
-	format: TimeFormat;
+	// When false, a checklist whose steps are all checked is left out (unless
+	// it holds the run in progress), and so is a note left with none.
+	showCompleted: boolean;
 }
 
 export function buildSidebar(
@@ -52,25 +54,25 @@ export function buildSidebar(
 ): SidebarGroup[] {
 	const groups: SidebarGroup[] = [];
 	for (const note of notes) {
-		const found = findChecklists(note.content, options.checklistTag, options.timedTag);
-		if (found.length === 0) continue;
 		const hasRun = run?.filePath === note.path;
-		groups.push({
-			path: note.path,
-			title: note.title,
-			hasRun,
-			checklists: found.map(({ block, timed }) => {
-				const runHere = hasRun && run?.blockStartLine === block.startLine ? run : null;
-				return {
-					timed,
-					startLine: block.startLine,
-					steps: block.items.map((item, index) => {
-						const step = stepTime(runHere, index, options.format, now);
-						return { line: item.line, text: item.text, checked: item.checked, ...step };
-					}),
-				};
-			}),
-		});
+		const checklists: SidebarChecklist[] = [];
+		for (const { block, timed } of findChecklists(note.content, options.checklistTag, options.timedTag)) {
+			const runHere = hasRun && run?.blockStartLine === block.startLine ? run : null;
+			const completed = block.items.every((item) => item.checked);
+			if (completed && !options.showCompleted && !runHere) continue;
+			checklists.push({
+				timed,
+				startLine: block.startLine,
+				steps: block.items.map((item, index) => ({
+					line: item.line,
+					text: item.text,
+					checked: item.checked,
+					...stepTime(runHere, index, now),
+				})),
+			});
+		}
+		if (checklists.length === 0) continue;
+		groups.push({ path: note.path, title: note.title, hasRun, checklists });
 	}
 	return groups.sort((a, b) => {
 		if (a.hasRun !== b.hasRun) return a.hasRun ? -1 : 1;
@@ -81,16 +83,15 @@ export function buildSidebar(
 function stepTime(
 	run: ActiveRun | null,
 	index: number,
-	format: TimeFormat,
 	now: number,
 ): { time: string | null; live: boolean } {
 	if (!run) return { time: null, live: false };
 	if (run.currentIndex === index) {
 		const until = run.pausedAt ?? now;
-		return { time: formatElapsed(until - run.currentStartTime, format), live: true };
+		return { time: formatStepTime(until - run.currentStartTime), live: true };
 	}
 	const recorded = run.recorded.find((r) => r.index === index);
 	return recorded
-		? { time: formatElapsed(recorded.durationMs, format), live: false }
+		? { time: formatStepTime(recorded.durationMs), live: false }
 		: { time: null, live: false };
 }
