@@ -147,13 +147,9 @@ export class SessionManager {
 	getActiveTask(): ActiveTask | null {
 		const session = this.activeSession;
 		if (!session) return null;
-		// First still-unchecked item after the start item — i.e. whichever
-		// item's check-off will next stop the clock. Returns null once none
-		// remain (the block is done but finishSession hasn't run yet), so the
-		// status bar hides instead of flashing a stale/misleading name.
-		const nextItem = session.items.find(
-			(item, index) => index > session.startIndex && !item.checked,
-		);
+		// Null once no step is left (the block is done but finishSession hasn't
+		// run yet), so the status bar hides instead of flashing a stale name.
+		const nextItem = session.items[this.currentIndex(session)];
 		if (!nextItem) return null;
 		return {
 			name: nextItem.text,
@@ -165,9 +161,7 @@ export class SessionManager {
 	getActiveRun(): ActiveRun | null {
 		const session = this.activeSession;
 		if (!session) return null;
-		const currentIndex = session.items.findIndex(
-			(item, index) => index > session.startIndex && !item.checked,
-		);
+		const currentIndex = this.currentIndex(session);
 		return {
 			filePath: session.filePath,
 			blockStartLine: session.blockStartLine,
@@ -176,6 +170,14 @@ export class SessionManager {
 			currentStartTime: session.lastEventTime,
 			pausedAt: session.pausedAt,
 		};
+	}
+
+	// The step being timed: the first still-unchecked item after the start
+	// item, whose check-off will next stop the clock; -1 when none is left.
+	// The status bar (getActiveTask) and the sidebar (getActiveRun) both use
+	// it, so they always agree on the current step.
+	private currentIndex(session: ActiveSession): number {
+		return session.items.findIndex((item, index) => index > session.startIndex && !item.checked);
 	}
 
 	// Freezes the clock for the item currently being timed. Time between now

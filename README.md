@@ -36,13 +36,13 @@ simply not timed:
 - [ ] Next step
 ```
 
-A session ends when the last item is checked off, or you stop it manually from
-the checklist sidebar or with the "Stop active timer" command. The timing note
-is written incrementally as you go, so even an abandoned checklist keeps
-whatever was already timed. A summary sorted by duration (slowest first), with
-the total, sits above the step list so the bottleneck is easy to spot. It is
-kept up to date after every step (see "Update summary after each step" under
-Settings), so an abandoned checklist has it too.
+A run ends when the last item is checked off, or you stop it manually from the
+checklist sidebar or with the "Stop active timer" command. The timing note is
+written incrementally as you go, so even an abandoned checklist keeps whatever
+was already timed. A summary sorted by duration (slowest first), with the total,
+sits above the step list so the bottleneck is easy to spot. It is kept up to
+date after every step (see "Update summary after each step" under Settings), so
+an abandoned checklist has it too.
 
 If you need to step away mid-run, pause the timer: click the timer in the status
 bar (`⏱ Step: 00:04:12 – ⏸`), or run the "Pause active timer" command. Time

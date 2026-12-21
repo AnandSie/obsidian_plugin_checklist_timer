@@ -143,5 +143,15 @@ Reviewers: don't re-raise these.
   tooltip.
 - `formatStatusBar` branches on `paused` twice (state and action icon): clearer
   than a lookup table for two values.
+- Checklist sidebar (#39): `hasChecklistTag` matches tags the way
+  `findChecklists` matches the line above (lower-cased substring of either tag),
+  on purpose, same as the timed tag; `#checklists` matching too is the existing
+  convention.
+- Checklist sidebar (#39): `checklist-sidebar.ts` stays one view file (draw,
+  tick, flash, navigation) while it's under ~500 lines; its ticker is a plain
+  `setInterval` cleared in `onClose`, like the status bar's in main.ts.
+- Checklist sidebar (#39): the "Open checklists" command, the run card's
+  progress bar and the open-step counts were asked for (ribbon + UI polish); the
+  stale-step notice is a warning, so it ignores the Step notices setting.
 - `.prettierignore` lists `main.js`, `package-lock.json` and `dist` although
   only Markdown is checked: a cheap guard if the prettier glob ever widens.

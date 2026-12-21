@@ -27,6 +27,11 @@ const TICK_MS = 1_000;
 // checklist-timer-recorded animation in styles.css.
 const FLASH_MS = 1_500;
 
+// Identifies a step across redraws: its note and line.
+function stepKey(path: string, line: number): string {
+	return `${path}:${line}`;
+}
+
 export interface ChecklistSidebarHost {
 	settings: ChecklistTimerSettings;
 	sessionManager: SessionManager;
@@ -116,8 +121,9 @@ export class ChecklistSidebarView extends ItemView {
 		await this.render(generation);
 	}
 
-	// Redraws only the run header and the times; called every second while a
-	// run is going, and when the run starts, pauses or ends.
+	// Called when the run starts, records a step, pauses, resumes or ends:
+	// redraws the run header and the times, or everything when the run moved
+	// to another note. The per-second tick goes through updateTimes instead.
 	onRunChanged(): void {
 		// A run that started or ended in another note moves which group comes
 		// first, so that needs a full redraw.
@@ -324,8 +330,8 @@ export class ChecklistSidebarView extends ItemView {
 
 		const time = row.createDiv({ cls: 'checklist-timer-step-time', text: step.time ?? '' });
 		time.toggleClass('is-live', step.live);
-		this.timeCells.set(`${path}:${step.line}`, time);
-		this.flashIfRecent(row, `${path}:${step.line}`);
+		this.timeCells.set(stepKey(path, step.line), time);
+		this.flashIfRecent(row, stepKey(path, step.line));
 	}
 
 	// Finds steps whose time was recorded since the last look.
@@ -339,7 +345,7 @@ export class ChecklistSidebarView extends ItemView {
 		for (const group of groups) {
 			for (const checklist of group.checklists) {
 				for (const step of checklist.steps) {
-					if (step.time !== null && !step.live) now.add(`${group.path}:${step.line}`);
+					if (step.time !== null && !step.live) now.add(stepKey(group.path, step.line));
 				}
 			}
 		}
@@ -398,12 +404,23 @@ export class ChecklistSidebarView extends ItemView {
 	private async jumpTo(path: string, line: number, evt: MouseEvent): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) return;
-		const leaf = this.app.workspace.getLeaf(Keymap.isModEvent(evt));
-		await leaf.openFile(file);
+		// Reuse a pane that already shows the note, unless a new one was asked for.
+		const open = Keymap.isModEvent(evt)
+			? undefined
+			: this.app.workspace
+					.getLeavesOfType('markdown')
+					.find((leaf) => leaf.view instanceof MarkdownView && leaf.view.file?.path === path);
+		const leaf = open ?? this.app.workspace.getLeaf(Keymap.isModEvent(evt));
+		// The `line` ephemeral state scrolls to the line in Reading view as well
+		// as in the editor.
+		await leaf.openFile(file, { eState: { line } });
+		this.app.workspace.setActiveLeaf(leaf, { focus: true });
 		const view = leaf.view;
 		if (view instanceof MarkdownView && view.getMode() === 'source') {
 			view.editor.setCursor({ line, ch: 0 });
 			view.editor.scrollIntoView({ from: { line, ch: 0 }, to: { line, ch: 0 } }, true);
+		} else if (view instanceof MarkdownView) {
+			view.setEphemeralState({ line });
 		}
 	}
 
@@ -413,12 +430,12 @@ export class ChecklistSidebarView extends ItemView {
 		for (const group of groups) {
 			for (const checklist of group.checklists) {
 				for (const step of checklist.steps) {
-					const cell = this.timeCells.get(`${group.path}:${step.line}`);
+					const cell = this.timeCells.get(stepKey(group.path, step.line));
 					if (!cell) continue;
 					cell.setText(step.time ?? '');
 					cell.toggleClass('is-live', step.live);
 					cell.parentElement?.toggleClass('is-current', step.live);
-					if (cell.parentElement) this.flashIfRecent(cell.parentElement, `${group.path}:${step.line}`);
+					if (cell.parentElement) this.flashIfRecent(cell.parentElement, stepKey(group.path, step.line));
 					if (step.live) this.headerTimeEl?.setText(step.time ?? '');
 				}
 			}
