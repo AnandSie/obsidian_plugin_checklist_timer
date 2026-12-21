@@ -22,8 +22,11 @@ this repo.
   access.
 - `BACKLOG.md`: unbuilt features and open design questions about existing code.
   Check it when starting work in an area it mentions; nothing else will bring
-  those questions up again. Reviewers: read its "Settled review findings"
-  section first and don't re-raise those.
+  those questions up again.
+- `README.md`: the user-facing settings list, example output and Dataview
+  advice. Update it when a setting or the run note format changes; a test fails
+  when the example output drifts.
+- `CODING_STANDARDS.md`: review rules and severity. Reviewers: read it first.
 
 ## Gotchas
 

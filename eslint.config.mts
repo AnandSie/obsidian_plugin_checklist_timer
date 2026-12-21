@@ -31,6 +31,17 @@ export default defineConfig(
 	},
 	...obsidianmd.configs.recommended,
 	{
+		// Strings sentence case can't apply to: time-format patterns, and
+		// Obsidian's own names for its view modes. Configured here because the
+		// preset forbids inline disables of this rule.
+		rules: {
+			'obsidianmd/ui/sentence-case': [
+				'warn',
+				{ ignoreRegex: ['^[hm]{2}:[ms]{2}(:ss)?$', 'Live Preview or Source mode'] },
+			],
+		},
+	},
+	{
 		// node:test's describe()/it() are fire-and-forget registration calls by
 		// design, and test doubles legitimately cast plain objects to TFile.
 		files: ['**/*.test.ts'],
