@@ -36,10 +36,10 @@ simply not timed:
 - [ ] Next step
 ```
 
-A session ends when the last item is checked off, or you stop it manually via
-the ribbon icon or the "Stop active timer" command. The timing note is written
-incrementally as you go, so even an abandoned checklist keeps whatever was
-already timed. A summary sorted by duration (slowest first), with the total,
+A run ends when the last item is checked off, or you stop it manually from the
+checklist sidebar or with the "Stop active timer" command. The timing note is
+written incrementally as you go, so even an abandoned checklist keeps whatever
+was already timed. A summary sorted by duration (slowest first), with the total,
 sits above the step list so the bottleneck is easy to spot. It is kept up to
 date after every step (see "Update summary after each step" under Settings), so
 an abandoned checklist has it too.
@@ -51,12 +51,36 @@ spent paused isn't counted against the current step. Click again
 step to carry on. Both commands can be bound to a hotkey in Obsidian's Hotkeys
 settings, or to a button with the Commander plugin.
 
+## Checklist sidebar
+
+Click the ribbon icon, or run "Open checklists", to show every checklist in your
+vault in the right sidebar, grouped by note. A checklist is a list with
+`#checklist` (configurable) on the line directly above it; a `#Timed` list shows
+there too. Step text is drawn by Obsidian itself, so links work and Dataview
+inline queries (`` `= this.file.name` ``) show their result.
+
+- Tick a step in the sidebar and it's checked off in the note, timed exactly as
+  if you'd ticked it in the note itself.
+- While a run is going, its note comes first. Each step already checked off
+  shows its time, and the current step shows a running time. Pause, resume and
+  stop sit at the top.
+- Click a step's text to jump to its line in the note.
+- A checklist with every step checked disappears from the sidebar, unless you
+  turn on **Show completed checklists**.
+
 Only one checklist can be timed at a time. If you start a second one while
 another is running, by default the first is stopped automatically (saving what
 it had timed) and the second starts — this is configurable.
 
 ## Settings
 
+- **Checklist tag** — marks a list as a checklist for the sidebar (default
+  `#checklist`, matched case-insensitively).
+- **Step notices** — when the notices for a run starting, each step's time,
+  pause and resume appear: when the sidebar is hidden (default; it shows the
+  same), always, or never. The finish notice and warnings always appear.
+- **Show completed checklists** — keep fully checked checklists in the sidebar
+  (default off).
 - **Timed checklist tag** — marks a checklist as timed (default `#Timed`,
   matched case-insensitively).
 - **Start item tag** — marks the start item within a timed checklist (default

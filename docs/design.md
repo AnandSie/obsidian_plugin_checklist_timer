@@ -24,9 +24,10 @@ This is a **process-insight tool**, not a general time tracker:
 - It is **not** a Pomodoro timer.
 - It is **not** an invoicing/billable-hours tool. (It _could_ be abused for
   that, but there are better tools for that job — not a design goal here.)
-- It does not try to replace or wrap the Checklist / Checklist Reset plugins. It
-  runs in parallel with the same tag-based convention they use to identify
-  checklists, but is otherwise independent.
+- It uses the same tag-based convention as the Checklist / Checklist Reset
+  plugins to identify checklists. It has its own checklist sidebar, which
+  replaces the Checklist plugin's sidebar on desktop: see
+  `docs/adr/0001-own-checklist-sidebar.md`.
 
 ## Core concept
 
@@ -71,32 +72,32 @@ mechanism should feel familiar rather than inventing something new.
 - A session ends either when the last item in the checklist is checked, or via a
   manual stop action in the UI.
 - A running session can be **paused** and **resumed** — for stepping away
-  mid-run without that gap being charged to the in-progress item. Two ways in:
-  the Pause/Resume commands (bindable to a hotkey or a Commander button, so no
-  dedicated button of our own), and clicking the status bar timer, which calls
-  `SessionManager.togglePause()` — that uses the same pause and resume methods
-  as the commands. The status bar reads `<state> <step>: <time> – <action>`:
-  `⏱ … – ⏸` while running, `⏸ … – ▶` while paused. The left icon is what is
-  happening, the right icon is what a click does, with a tooltip ("Pause timer"
-  / "Resume timer"). The step name is still cut to 20 characters so the action
-  icon always shows. The click comes with the existing `showActiveTaskTimer`
-  setting; there is no separate setting. The pause notice says how to resume
-  (the Resume command, or checking off the next step). Not recorded in the run
-  note: pauses leave no trace there, since the goal is time per step, not
-  wall-clock span. Pause just records `pausedAt` on the in-memory session;
-  resume folds the paused span out by shifting `lastEventTime` forward by
-  `now - pausedAt` (`applyPauseOffset`, session-manager.ts), so
-  `now - lastEventTime` keeps measuring only active time. Checking off the next
-  item while still paused is an implicit resume (same fold), so a user who
-  forgets to resume isn't penalised. Pause state is purely in-memory, like the
-  rest of the session — a crash mid-pause loses it, consistent with "no
-  session-state persistence" above. Only the currently-accumulating item is
-  affected; already-recorded items and the finish `Total` (summed from those
-  records) never see the pause. The `end` frontmatter property is kept in step:
-  `applyPauseOffset` also accumulates each resolved pause into
-  `session.pausedMs`, which `finishSession` subtracts from `lastEventTime` when
-  writing `end`, so the `end - start == total` invariant the output-format
-  section relies on holds across pauses too. The status bar
+  mid-run without that gap being charged to the in-progress item. Three ways in:
+  the Pause/Resume commands (bindable to a hotkey or a Commander button), the
+  button at the top of the checklist sidebar, and clicking the status bar timer.
+  The button and the status bar call `SessionManager.togglePause()` — that uses
+  the same pause and resume methods as the commands. The status bar reads
+  `<state> <step>: <time> – <action>`: `⏱ … – ⏸` while running, `⏸ … – ▶` while
+  paused. The left icon is what is happening, the right icon is what a click
+  does, with a tooltip ("Pause timer" / "Resume timer"). The step name is still
+  cut to 20 characters so the action icon always shows. The click comes with the
+  existing `showActiveTaskTimer` setting; there is no separate setting. The
+  pause notice says how to resume (the Resume command, or checking off the next
+  step). Not recorded in the run note: pauses leave no trace there, since the
+  goal is time per step, not wall-clock span. Pause just records `pausedAt` on
+  the in-memory session; resume folds the paused span out by shifting
+  `lastEventTime` forward by `now - pausedAt` (`applyPauseOffset`,
+  session-manager.ts), so `now - lastEventTime` keeps measuring only active
+  time. Checking off the next item while still paused is an implicit resume
+  (same fold), so a user who forgets to resume isn't penalised. Pause state is
+  purely in-memory, like the rest of the session — a crash mid-pause loses it,
+  consistent with "no session-state persistence" above. Only the
+  currently-accumulating item is affected; already-recorded items and the finish
+  `Total` (summed from those records) never see the pause. The `end` frontmatter
+  property is kept in step: `applyPauseOffset` also accumulates each resolved
+  pause into `session.pausedMs`, which `finishSession` subtracts from
+  `lastEventTime` when writing `end`, so the `end - start == total` invariant
+  the output-format section relies on holds across pauses too. The status bar
   (`showActiveTaskTimer`) freezes its elapsed readout, swaps ⏱ for ⏸ (and the
   action icon ⏸ for ▶), and stops its per-second ticker while paused (restarted
   on resume), reading the `pausedAt` field on `getActiveTask()`'s `ActiveTask`.
@@ -315,6 +316,50 @@ tried, but dropped in favor of the rendered bar alone — see the git history fo
 why an earlier, uncommitted attempt at a plain-text bar using Unicode block
 characters was treated with caution (a suspected, never-conclusively-root-caused
 Obsidian crash).
+
+## Checklist sidebar
+
+A right-sidebar view of every checklist in the vault, grouped by note, with the
+run's step times next to its steps. It replaces the Checklist plugin's sidebar
+on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
+
+- A list is a checklist when the line above it carries the checklist tag
+  (default `#checklist`) or the timed tag: every timed checklist is also a
+  checklist, so existing `#timed` notes show up without changes.
+- Step text is drawn by Obsidian's own Markdown renderer, not a bundled one, so
+  post-processors run on it: Dataview inline queries render, which they don't in
+  the Checklist plugin's sidebar. Checklist Timer does not depend on Dataview.
+- A tick is a tick: a tick in the sidebar writes the checkbox through the same
+  note-write path as every other write, then is handled exactly like a tick in
+  the editor, so starting, timing and finishing a run work the same wherever the
+  tick happens. No Start button. A tick on a step whose line changed since the
+  sidebar drew it is refused (with a notice) rather than ticking the wrong step.
+- Untimed checklists only get the tick: no timing, run note or reset.
+- Times show only for the run in progress: recorded time for steps checked off,
+  a running time for the current one. They vanish when the run ends; the run
+  note (opened automatically) is where the result lives. Pause, resume and stop
+  sit at the top; the status bar timer stays as it was.
+- Step times always go down to the second (steps are often under a minute) and
+  add hours, then days, only once reached (`04:12`, `1:05:32`, `2d 3:04:05`),
+  independent of the status bar's format setting, which can hide seconds.
+- A checklist whose steps are all checked drops out of the sidebar unless **Show
+  completed checklists** is on (default off, as in the Checklist plugin); the
+  checklist holding the run in progress never does. Timed checklists with reset
+  on completion are unchecked at the end, so this mostly affects untimed ones.
+- Notices: Obsidian shows them top-right, where the sidebar sits, and has no API
+  to move them (a CSS override would move every plugin's notices). So the
+  routine ones (run started, a step's time, paused, resumed) follow a **Step
+  notices** setting: by default they appear only while the sidebar isn't on
+  screen, since it shows the same; _Always_ and _Never_ are the other choices.
+  The finish notice and warnings always appear: the finish notice is the way to
+  the result, and without warnings a check-off that wasn't timed would go
+  unnoticed. Instead of the step notice, a step's row flashes briefly in the
+  sidebar when its time is recorded.
+- The note holding the run comes first and is marked; other notes are sorted by
+  name.
+- Clicking a step's text jumps to its line; links inside it open their target.
+- Only the features the author used from the Checklist plugin are built; the
+  rest are in `BACKLOG.md`.
 
 ## Platform scope
 

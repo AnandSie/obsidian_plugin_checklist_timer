@@ -1,6 +1,6 @@
 import { App, PluginSettingTab, Setting, SettingDefinitionItem } from 'obsidian';
 import ChecklistTimerPlugin from './main';
-import { ChecklistTimerSettings, DEFAULT_SETTINGS } from './settings-schema';
+import { ChecklistTimerSettings, DEFAULT_SETTINGS, StepNotices } from './settings-schema';
 import { TimeFormat } from './utils/format';
 
 export type { ChecklistTimerSettings };
@@ -21,6 +21,36 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 	// the floor just for this.
 	getSettingDefinitions(): SettingDefinitionItem[] {
 		return [
+			{
+				name: 'Checklist tag',
+				desc: 'A list shows in the checklist sidebar when the line right above it contains this tag. A list with the timed checklist tag shows there too.',
+				control: {
+					type: 'text',
+					key: 'checklistTag',
+					placeholder: DEFAULT_SETTINGS.checklistTag,
+				},
+			},
+			{
+				name: 'Show completed checklists',
+				desc: 'Keep a checklist in the checklist sidebar once every step is checked. When off, it disappears from the sidebar until a step is unchecked.',
+				control: {
+					type: 'toggle',
+					key: 'showCompletedChecklists',
+				},
+			},
+			{
+				name: 'Step notices',
+				desc: "Notices for a run starting, each step's time, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
+				control: {
+					type: 'dropdown',
+					key: 'stepNotices',
+					options: {
+						'sidebar-hidden': 'When the sidebar is hidden',
+						always: 'Always',
+						never: 'Never',
+					},
+				},
+			},
 			{
 				name: 'Timed checklist tag',
 				desc: 'A checklist is timed when the line right above it contains this tag.',
@@ -137,6 +167,15 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 	// plugin.saveSettings() so both paths behave identically.
 	setControlValue(key: string, value: unknown): void | Promise<void> {
 		switch (key) {
+			case 'checklistTag':
+				this.plugin.settings.checklistTag = (value as string).trim() || DEFAULT_SETTINGS.checklistTag;
+				break;
+			case 'showCompletedChecklists':
+				this.plugin.settings.showCompletedChecklists = value as boolean;
+				break;
+			case 'stepNotices':
+				this.plugin.settings.stepNotices = value as StepNotices;
+				break;
 			case 'timedTag':
 				this.plugin.settings.timedTag = (value as string).trim() || DEFAULT_SETTINGS.timedTag;
 				break;
@@ -185,6 +224,50 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 
 		containerEl.empty();
+
+		new Setting(containerEl)
+			.setName('Checklist tag')
+			.setDesc(
+				'A list shows in the checklist sidebar when the line right above it contains this tag. A list with the timed checklist tag shows there too.',
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder(DEFAULT_SETTINGS.checklistTag)
+					.setValue(this.plugin.settings.checklistTag)
+					.onChange(async (value) => {
+						this.plugin.settings.checklistTag = value.trim() || DEFAULT_SETTINGS.checklistTag;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName('Show completed checklists')
+			.setDesc(
+				'Keep a checklist in the checklist sidebar once every step is checked. When off, it disappears from the sidebar until a step is unchecked.',
+			)
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.showCompletedChecklists).onChange(async (value) => {
+					this.plugin.settings.showCompletedChecklists = value;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
+			.setName('Step notices')
+			.setDesc(
+				"Notices for a run starting, each step's time, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
+			)
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption('sidebar-hidden', 'When the sidebar is hidden')
+					.addOption('always', 'Always')
+					.addOption('never', 'Never')
+					.setValue(this.plugin.settings.stepNotices)
+					.onChange(async (value) => {
+						this.plugin.settings.stepNotices = value as StepNotices;
+						await this.plugin.saveSettings();
+					}),
+			);
 
 		new Setting(containerEl)
 			.setName('Timed checklist tag')

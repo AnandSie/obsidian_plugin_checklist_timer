@@ -1,7 +1,12 @@
 # Glossary
 
-**Checklist** — a list of steps in a note, marked for timing by the timed tag on
-the line directly above it.
+**Checklist** — a list of steps in a note, marked by the checklist tag on the
+line directly above it.
+
+**Timed checklist** — a checklist whose steps are timed, marked by the timed
+tag. Every timed checklist is also a checklist; not every checklist is timed.
+_Avoid_: calling a timed checklist just "checklist" where the difference
+matters.
 
 **Step** — one item of a checklist. Each step's recorded time is the time since
 the previous step was checked off.

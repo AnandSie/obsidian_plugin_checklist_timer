@@ -69,6 +69,12 @@ export interface NotifyOptions {
 	// never set this, since opening the note on every single check-off
 	// would be disruptive rather than helpful.
 	autoOpen?: boolean;
+	// True for the routine progress notices (run started, a step's time,
+	// paused, resumed), which the checklist sidebar also shows. main.ts may
+	// leave these out, per the stepNotices setting. Never set on the finish
+	// notice or on warnings: those always show, since without them a check-off
+	// that wasn't timed would go unnoticed.
+	routine?: boolean;
 }
 
 export type Notifier = (message: string, options?: NotifyOptions) => void;

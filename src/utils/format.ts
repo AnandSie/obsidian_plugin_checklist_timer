@@ -52,6 +52,21 @@ export function formatElapsed(ms: number, format: TimeFormat): string {
 	}
 }
 
+// A step's time in the checklist sidebar: always down to the second, since
+// steps are often shorter than a minute, with hours and then days added only
+// once they're reached, so it stays short and correct at any length:
+// "04:12", "1:05:32", "2d 3:04:05".
+export function formatStepTime(ms: number): string {
+	const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+	const days = Math.floor(totalSeconds / 86_400);
+	const hours = Math.floor((totalSeconds % 86_400) / 3600);
+	const minutes = Math.floor((totalSeconds % 3600) / 60);
+	const seconds = totalSeconds % 60;
+	if (days > 0) return `${days}d ${hours}:${pad(minutes)}:${pad(seconds)}`;
+	if (hours > 0) return `${hours}:${pad(minutes)}:${pad(seconds)}`;
+	return `${pad(minutes)}:${pad(seconds)}`;
+}
+
 const TASK_NAME_MAX_LENGTH = 20;
 
 // Keeps the status bar item compact — a long checklist item shouldn't crowd

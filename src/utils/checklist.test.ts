@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseChecklistBlocks, findTimedBlocks, resolveStartIndex, uncheckBlock } from './checklist';
+import {
+	findChecklists,
+	parseChecklistBlocks,
+	findTimedBlocks,
+	resolveStartIndex,
+	toggleStep,
+	uncheckBlock,
+} from './checklist';
 
 describe('parseChecklistBlocks', () => {
 	it('groups contiguous top-level checkbox lines into a block', () => {
@@ -132,5 +139,54 @@ describe('uncheckBlock', () => {
 		assert.ok(block);
 
 		assert.equal(uncheckBlock(content, block), '#timed\n- [ ] Buy milk #groceries\n');
+	});
+});
+
+describe('findChecklists', () => {
+	it('finds a list under the checklist tag as an untimed checklist', () => {
+		const content = '#checklist\n- [ ] A\n- [ ] B\n';
+		const found = findChecklists(content, '#checklist', '#timed');
+
+		assert.equal(found.length, 1);
+		assert.equal(found[0]?.timed, false);
+		assert.deepEqual(found[0]?.block.items.map((item) => item.text), ['A', 'B']);
+	});
+
+	it('treats a list under the timed tag alone as a timed checklist', () => {
+		const found = findChecklists('#timed\n- [ ] A\n', '#checklist', '#timed');
+
+		assert.equal(found.length, 1);
+		assert.equal(found[0]?.timed, true);
+	});
+
+	it('treats a list under both tags as a timed checklist', () => {
+		const found = findChecklists('#checklist #timed\n- [ ] A\n', '#checklist', '#timed');
+
+		assert.equal(found[0]?.timed, true);
+	});
+
+	it('ignores untagged lists and matches tags case-insensitively', () => {
+		const content = '- [ ] Untagged\n\n#Checklist\n- [ ] Tagged\n';
+		const found = findChecklists(content, '#checklist', '#timed');
+
+		assert.deepEqual(found.map((c) => c.block.items[0]?.text), ['Tagged']);
+	});
+});
+
+describe('toggleStep', () => {
+	it('checks an unchecked step and leaves the rest of the note alone', () => {
+		const content = '#checklist\n- [ ] A\n- [ ] B\n';
+
+		assert.equal(toggleStep(content, 2, 'B'), '#checklist\n- [ ] A\n- [x] B\n');
+	});
+
+	it('unchecks a checked step', () => {
+		assert.equal(toggleStep('- [x] A\n', 0, 'A'), '- [ ] A\n');
+	});
+
+	it('refuses when the line no longer holds that step (the note changed)', () => {
+		assert.equal(toggleStep('- [ ] Other\n', 0, 'A'), null);
+		assert.equal(toggleStep('plain text\n', 0, 'A'), null);
+		assert.equal(toggleStep('- [ ] A\n', 5, 'A'), null);
 	});
 });

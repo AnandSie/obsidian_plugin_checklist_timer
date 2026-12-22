@@ -2019,3 +2019,191 @@ describe('README example output', () => {
 		assert.equal(body?.trim(), example.trim());
 	});
 });
+
+describe('SessionManager — getActiveRun (for the checklist sidebar)', () => {
+	let vault: FakeVault;
+	let clock: FakeClock;
+
+	beforeEach(() => {
+		vault = new FakeVault();
+		clock = new FakeClock();
+	});
+
+	it('is null when no run is going', () => {
+		const { manager } = makeManager(vault, clock);
+		assert.equal(manager.getActiveRun(), null);
+	});
+
+	it('gives the run’s note, block, recorded step times by index, and the current step', async () => {
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await manager.handleFileContent(file, 'intro\n#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.handleFileContent(file, 'intro\n#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+		clock.advance(5_000);
+		await manager.handleFileContent(file, 'intro\n#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+
+		assert.deepEqual(manager.getActiveRun(), {
+			filePath: 'Week Plan.md',
+			blockStartLine: 2,
+			recorded: [{ index: 1, durationMs: 5_000 }],
+			currentIndex: 2,
+			currentStartTime: 5_000,
+			pausedAt: null,
+		});
+	});
+
+	it('shows the pause', async () => {
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n');
+		clock.advance(2_000);
+		manager.pauseSession();
+
+		assert.equal(manager.getActiveRun()?.pausedAt, 2_000);
+		assert.equal(manager.getActiveRun()?.currentIndex, 1);
+	});
+
+	it('signals a status change on every timed check-off, so the sidebar refreshes its times', async () => {
+		const { manager, getStatusChangeCount } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+		const afterStart = getStatusChangeCount();
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+
+		assert.ok(getStatusChangeCount() > afterStart);
+	});
+});
+
+describe('SessionManager — toggleStep (a tick from the checklist sidebar)', () => {
+	let vault: FakeVault;
+	let clock: FakeClock;
+
+	beforeEach(() => {
+		vault = new FakeVault();
+		clock = new FakeClock();
+	});
+
+	it('ticks the step in the note on disk and times it like a tick in the editor', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		const content = '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n';
+		vault.disk.set(file.path, content);
+		await manager.handleFileContent(file, content);
+
+		assert.equal(await manager.toggleStep(file, 1, 'Start'), true);
+		assert.equal(vault.disk.get(file.path), '#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+		assert.ok(notices.includes('▶️ "Week Plan" started'));
+
+		clock.advance(4_000);
+		await manager.toggleStep(file, 2, 'Two');
+		assert.match(vault.findContent('Week Plan timing') ?? '', /- 00:00:04 - Two/);
+	});
+
+	it('writes into the open editor when the note is open in a pane', async () => {
+		const editors = new FakeEditorAccess();
+		const { manager } = makeManager(vault, clock, {}, undefined, editors);
+		const file = sourceFile('List.md');
+		const editor = editors.open(file.path, '#checklist\n- [ ] A\n');
+
+		assert.equal(await manager.toggleStep(file, 1, 'A'), true);
+		assert.equal(editor.getValue(), '#checklist\n- [x] A\n');
+		assert.equal(vault.disk.has(file.path), false, 'no disk write under an open editor');
+	});
+
+	it('starts and times a run on a note it has never seen (first tick after a restart)', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		vault.disk.set(file.path, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+
+		await manager.toggleStep(file, 1, 'Start');
+		assert.ok(notices.includes('▶️ "Week Plan" started'));
+
+		clock.advance(4_000);
+		await manager.toggleStep(file, 2, 'Two');
+		assert.match(vault.findContent('Week Plan timing') ?? '', /- 00:00:04 - Two/);
+	});
+
+	it('starts a run on a never-seen note that is open in an editor', async () => {
+		const editors = new FakeEditorAccess();
+		const { manager, notices } = makeManager(vault, clock, {}, undefined, editors);
+		const file = sourceFile('Week Plan.md');
+		editors.open(file.path, '#timed\n- [ ] Start\n- [ ] Two\n');
+
+		await manager.toggleStep(file, 1, 'Start');
+		assert.ok(notices.includes('▶️ "Week Plan" started'));
+	});
+
+	it('starts a new run on the first tick after a finished run reset the checklist', async () => {
+		const { manager, notices } = makeManager(vault, clock, { resetOnCompletion: true });
+		const file = sourceFile('Week Plan.md');
+		vault.disk.set(file.path, '#timed\n- [ ] Start\n- [ ] Two\n');
+
+		await manager.toggleStep(file, 1, 'Start');
+		clock.advance(1_000);
+		await manager.toggleStep(file, 2, 'Two');
+		assert.equal(vault.disk.get(file.path), '#timed\n- [ ] Start\n- [ ] Two\n', 'reset after the run');
+		const startsBefore = notices.filter((n) => n.includes('started')).length;
+
+		await manager.toggleStep(file, 1, 'Start');
+		assert.equal(
+			notices.filter((n) => n.includes('started')).length,
+			startsBefore + 1,
+			'the tick after the reset starts a new run',
+		);
+	});
+
+	it('keeps every tick when several come in before the first has finished writing', async () => {
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('List.md');
+		vault.disk.set(file.path, '#checklist\n- [ ] A\n- [ ] B\n- [ ] C\n');
+
+		await Promise.all([
+			manager.toggleStep(file, 1, 'A'),
+			manager.toggleStep(file, 2, 'B'),
+			manager.toggleStep(file, 3, 'C'),
+		]);
+
+		assert.equal(vault.disk.get(file.path), '#checklist\n- [x] A\n- [x] B\n- [x] C\n');
+	});
+
+	it('refuses, and leaves the note alone, when the line no longer holds that step', async () => {
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('List.md');
+		vault.disk.set(file.path, '#checklist\n- [ ] Renamed\n');
+
+		assert.equal(await manager.toggleStep(file, 1, 'A'), false);
+		assert.equal(vault.disk.get(file.path), '#checklist\n- [ ] Renamed\n');
+	});
+});
+
+describe('SessionManager — routine notices', () => {
+	it('marks start, step, pause and resume notices as routine, and the finish notice and warnings not', async () => {
+		const vault = new FakeVault();
+		const clock = new FakeClock();
+		const { manager, notices, noticeOptions } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+		clock.advance(1_000);
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+		manager.pauseSession();
+		manager.resumeSession();
+		manager.pauseSession();
+		manager.pauseSession(); // warning: already paused
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [x] Three\n');
+
+		const routine = notices.filter((_, i) => noticeOptions[i]?.routine === true);
+		assert.deepEqual(routine, [
+			'▶️ "Week Plan" started',
+			'⏱ 00:00:01 - Two',
+			'⏸️ "Week Plan" paused — run "Resume active timer" or check off the next step to continue',
+			'▶️ "Week Plan" resumed',
+			'⏸️ "Week Plan" paused — run "Resume active timer" or check off the next step to continue',
+			'⏱ 00:00:00 - Three',
+		]);
+		assert.ok(notices.some((n, i) => n.startsWith('✅') && noticeOptions[i]?.routine !== true));
+		assert.ok(notices.some((n, i) => n.includes('already paused') && noticeOptions[i]?.routine !== true));
+	});
+});
