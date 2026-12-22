@@ -9,13 +9,23 @@
 // Target: $OBSIDIAN_PLUGIN_DIR, else ~/ObsidianDev/.obsidian/plugins/checklist-timer.
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readlinkSync, unlinkSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
-import { join, resolve } from 'path';
+import { dirname, join, resolve } from 'path';
+import { fileURLToPath } from 'url';
 
+const root = dirname(fileURLToPath(import.meta.url));
 const FILES = ['main.js', 'manifest.json', 'styles.css'];
 const target =
 	process.env.OBSIDIAN_PLUGIN_DIR ?? join(homedir(), 'ObsidianDev', '.obsidian', 'plugins', 'checklist-timer');
 
-if (existsSync(target) && lstatSync(target).isSymbolicLink()) {
+// Check every file before touching the vault, so a failed install leaves the vault as it was.
+const missing = FILES.filter((file) => !existsSync(join(root, file)));
+if (missing.length > 0) {
+	console.error(`${missing.join(', ')} missing in ${root}: run npm run build first.`);
+	process.exit(1);
+}
+
+// lstat, not existsSync: a broken symlink must be replaced too.
+if (lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()) {
 	const linked = resolve(join(target, '..'), readlinkSync(target));
 	unlinkSync(target); // removes only the link; the checkout it points to is untouched
 	mkdirSync(target);
@@ -25,14 +35,8 @@ if (existsSync(target) && lstatSync(target).isSymbolicLink()) {
 }
 
 mkdirSync(target, { recursive: true });
-for (const file of FILES) {
-	if (!existsSync(file)) {
-		console.error(`${file} is missing: run npm run build first.`);
-		process.exit(1);
-	}
-	copyFileSync(file, join(target, file));
-}
+for (const file of FILES) copyFileSync(join(root, file), join(target, file));
 // The Hot-Reload plugin only reloads plugin folders that hold .git or .hotreload.
 writeFileSync(join(target, '.hotreload'), '');
 
-console.log(`Installed ${FILES.join(', ')} from ${process.cwd()} into ${target}.`);
+console.log(`Installed ${FILES.join(', ')} from ${root} into ${target}.`);
