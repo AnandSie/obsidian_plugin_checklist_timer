@@ -13,7 +13,8 @@ measured step by step instead of just as one lump duration.
 Primary user is the author, but the plugin is built to be generic enough for
 others to use, and is meant to be published as a normal community plugin on
 GitHub — open source, no monetization. Development happens locally first; the
-dev vault at `~/ObsidianDev` (symlinked to this repo) is for that.
+dev vault at `~/ObsidianDev` is for that (`npm run vault` installs a checkout's
+build there).
 
 ## What this is (and isn't)
 

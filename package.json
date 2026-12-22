@@ -10,7 +10,8 @@
 		"version": "node version-bump.mjs && git add manifest.json versions.json",
 		"lint": "eslint . && prettier --check \"**/*.md\"",
 		"format:md": "prettier --write \"**/*.md\"",
-		"test": "node run-tests.mjs"
+		"test": "node run-tests.mjs",
+		"vault": "npm run build && node install-vault.mjs"
 	},
 	"keywords": [],
 	"license": "0-BSD",
