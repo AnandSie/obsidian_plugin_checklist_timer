@@ -10,6 +10,12 @@ release.
   (bumps `package.json`/`package-lock.json` without creating a git tag) →
   `npm run version` (propagates that into `manifest.json` and adds a
   `versions.json` entry) → commit.
+- **The bump lands through its own PR** ("Bump to X.Y.Z"), like every other
+  change to `main`. Tag only after it is merged, on `origin/main`.
+- **`gh pr merge` in a worktree prints
+  `fatal: 'main' is already used by worktree`.** That is only its local checkout
+  step failing; the merge on GitHub went through. Check with
+  `gh pr view <n> --json state`.
 - **`versions.json` maps plugin version → `minAppVersion`, not version →
   itself.** The template ships a placeholder (`"1.0.0": "1.0.0"`) that's easy to
   leave un-audited. `version-bump.mjs` only _adds_ a new entry for a new version
@@ -25,8 +31,15 @@ release.
 - **The workflow creates the release as a draft, on purpose.** Nothing is public
   until it's published — a pushed tag alone does not make a version installable.
   Once the draft's assets (`main.js`, `manifest.json`, `styles.css`) are there,
-  `gh release edit <version> --draft=false --latest --notes "..."` publishes it
-  with its release notes in one step.
+  `gh release edit <version> --draft=false --latest --notes-file <file>`
+  publishes it with its release notes in one step. `gh release list -L 2` shows
+  which release is now Latest (`gh release view` has no Latest field).
+- **Release notes are written for users, not developers.** One `##` headline
+  section per feature saying what it does for them, a "New settings" list (name,
+  default, what it does), an "Also in this release" list for smaller changes,
+  and a **Changed:** line for anything that now behaves differently. Cover every
+  PR since the last tag (`git log <last-tag>..origin/main`). The 1.5.0 release
+  is the model.
 - **`manifest.json`'s `author` field is required**, not optional, per the
   manifest schema — the sample template ships it blank. `authorUrl` and
   `fundingUrl` are optional; omit them entirely rather than leaving an empty

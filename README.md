@@ -203,4 +203,5 @@ npm install
 npm run dev    # rebuilds on change
 npm test       # unit tests
 npm run build  # production build
+npm run vault  # build and install into ~/ObsidianDev (or $OBSIDIAN_PLUGIN_DIR)
 ```

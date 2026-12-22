@@ -3,8 +3,8 @@
 An Obsidian plugin that times each step of a recurring checklist (e.g. a weekly
 plan) so the bottleneck steps show up. It is a process-insight tool: not a
 Pomodoro timer, not billable-hours tracking. Desktop-only. Open source,
-published as a community plugin. The dev vault `~/ObsidianDev` is symlinked to
-this repo.
+published as a community plugin. Test in the dev vault `~/ObsidianDev`:
+`npm run vault` builds and installs the current checkout, worktrees included.
 
 ## Where to look
 
