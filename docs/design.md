@@ -148,6 +148,28 @@ mechanism should feel familiar rather than inventing something new.
   slowest-first list) is kept up to date too, so an abandoned run's note holds
   everything except how the run ended.
 
+## Changing a checklist during a run
+
+A checklist is changed between runs, not during one. During a run, the plugin
+supports checking off steps and resetting the checklist, nothing else. Noticing
+a missing step mid-run is normal; the way to handle it is to jot it down and
+edit the checklist afterwards.
+
+Changes during a run aren't blocked, because a typo fix shouldn't cost a run.
+Handling them is a **safety net, not a feature**: it protects the times already
+recorded, and nothing more. So the plugin warns and carries on, and the messages
+say it can't follow changes rather than suggesting it can.
+
+- Steps changed: that edit is never read as a check-off, the clock keeps going,
+  and a warning says to edit the list after the run.
+- Checklist renamed: the run keeps the name it started with, since its run note
+  already carries it, and a warning says so. The sidebar shows the new name.
+- Each warning appears once until the next check-off, so typing doesn't repeat
+  it.
+
+Rejected: stopping the run on any change (a typo fix would end it), and
+following steps by identity (see `BACKLOG.md`), which would make this a feature.
+
 ## Output / data storage
 
 The plugin writes to a note in the vault incrementally, one item at a time,
@@ -200,64 +222,75 @@ rather than batching everything until the end:
   `(stopped early)`: it's a one-off message, not stored data.) Older run notes
   keep their suffix; nothing rewrites them.
 - Output location: configurable folder path, defaulting to vault root.
+- The run note's title, its filename and the notices use the checklist's full
+  name (see "Checklist sidebar" for how it's formed), so two checklists in one
+  note get separate run notes. In a filename, `{{list}}` gives the list name
+  alone, characters a filename can't hold become `-`, and the list name is cut
+  short: a tag inside a long sentence makes the whole sentence the name, and a
+  filename that is too long would lose the run note. Names that become the same
+  that way get a number, so two checklists in one note never share a run note
+  (unless the filename template leaves the name out).
 - Filename: configurable via a template (further templating, e.g. reusing the
   user's existing Templater templates, is a future idea — not v1).
 - Name already taken (the default template gives every run of a note on one day
   the same name): the new run note gets the next free number, `… timing 2`.
   Failing would lose the run's times, and asking would interrupt the run. The
   free name is picked when the note is created, not when the run starts. With
-  `overwriteExistingFile` on, the existing note is replaced instead, also when
-  it holds another checklist's run from the same source note.
+  `overwriteExistingFile` on, the existing note is replaced instead, whichever
+  checklist it belongs to.
 - Content format (v1): a simple bulleted list of `duration - item name`,
   duration formatted as `HH:MM:SS`.
 - The run note carries Obsidian properties (YAML frontmatter), shaped so
   Dataview can query runs without DataviewJS: `start`, `end`, `status`,
-  `source`, `total`, `total_minutes`, `longest`, `longest_minutes`,
+  `source`, `list_name`, `total`, `total_minutes`, `longest`, `longest_minutes`,
   `longest_item`. `status` is `running` from creation, then becomes `completed`
   (last step checked off) or `stopped` (manual stop, a reset, or auto-switch to
   another checklist); an abandoned run stays `running`. `source` is a quoted
   `[[wikilink]]` to the checklist note, replacing the old `Source:` line in the
-  body. `*_minutes` are plain numbers of minutes rounded to 0.1 (whole minutes
-  write as `18`), so DQL can do arithmetic without DataviewJS. `longest_item` is
-  the slowest step's text, always a double-quoted YAML string; on a tie it names
-  the step checked off first. `start` is written the moment the note is created
-  (on the first timed item), since the session's actual start time is already
-  known by then; `source` is also written once, then. Every other key is
-  declared at that same moment, so the Properties panel shows a consistent shape
-  from the note's first line onward. The **summary properties** (`total`,
-  `total_minutes`, `longest`, `longest_minutes`, `longest_item`) follow
-  `updateSummaryEachStep`: with it on they hold the values for the steps checked
-  off so far, rewritten after each check-off; with it off they stay empty until
-  the run ends. `end` and `status` change only when the run ends, whatever the
-  setting: an `end` on an unfinished run would make it read as finished, and an
-  abandoned run's `end` can be worked out as `start + total`. An abandoned run
-  therefore reads as `status: running` with an empty `end`. With the setting on,
-  abandoned runs carry partial totals, so a Dataview query that sums or averages
-  runs should filter on `status` (e.g. `WHERE status = "completed"`). The
-  properties are filled in via simple line-anchored string replacement in the
-  same write as the summary — no YAML parser involved, consistent with how the
-  rest of this file is built. The replacement matches `^end:.*$` (any content on
-  the line), not an exact `^end: \n` placeholder — the output note being open in
-  a pane (a real, common case here; see `autoOpenOutputNote`/`EditorAccess`)
-  means Obsidian's own Properties panel can rewrite the raw frontmatter first
-  (e.g. an empty `end: ` loses its trailing space down to `end:`), and an
-  exact-match regex would silently no-op there, leaving a _completed_ run's note
-  looking exactly like an abandoned one. `end` is set from
-  `session.lastEventTime` (the last check-off) minus `session.pausedMs` (total
-  time spent paused — see the pause/resume bullet under "Interaction model"),
-  not the instant the run is ended — for a natural completion with no pauses the
-  first two collapse to the same instant, but a manual stop can have an
-  arbitrary idle gap between the last check-off and pressing stop, and any pause
-  adds time that `total` (a sum of pause-excluding item durations) doesn't
-  count. Subtracting both keeps `end - start` always equal to `total`, which a
-  Dataview query computing session length from these properties would otherwise
-  get wrong. Timestamps use UTC (`formatTimestamp`, utils/format.ts) rather than
-  local time, matching `renderFilename`'s existing `{{date}}` and keeping output
-  (and tests) independent of the machine's timezone — note that new properties
-  default to Obsidian's plain Text type, so `start`/`end` don't automatically
-  render with its date picker; a user wanting that switches the property's type
-  themselves. `total`/`longest` reuse `formatDuration`'s `HH:MM:SS`, matching
-  the body list and the `**Total:**` line.
+  body. `list_name` is the checklist's list name, because `source` can't tell
+  apart checklists that share a note; it is empty for an unnamed checklist alone
+  in its note. `*_minutes` are plain numbers of minutes rounded to 0.1 (whole
+  minutes write as `18`), so DQL can do arithmetic without DataviewJS.
+  `longest_item` is the slowest step's text, always a double-quoted YAML string;
+  on a tie it names the step checked off first. `start` is written the moment
+  the note is created (on the first timed item), since the session's actual
+  start time is already known by then; `source` is also written once, then.
+  Every other key is declared at that same moment, so the Properties panel shows
+  a consistent shape from the note's first line onward. The **summary
+  properties** (`total`, `total_minutes`, `longest`, `longest_minutes`,
+  `longest_item`) follow `updateSummaryEachStep`: with it on they hold the
+  values for the steps checked off so far, rewritten after each check-off; with
+  it off they stay empty until the run ends. `end` and `status` change only when
+  the run ends, whatever the setting: an `end` on an unfinished run would make
+  it read as finished, and an abandoned run's `end` can be worked out as
+  `start + total`. An abandoned run therefore reads as `status: running` with an
+  empty `end`. With the setting on, abandoned runs carry partial totals, so a
+  Dataview query that sums or averages runs should filter on `status` (e.g.
+  `WHERE status = "completed"`). The properties are filled in via simple
+  line-anchored string replacement in the same write as the summary — no YAML
+  parser involved, consistent with how the rest of this file is built. The
+  replacement matches `^end:.*$` (any content on the line), not an exact
+  `^end: \n` placeholder — the output note being open in a pane (a real, common
+  case here; see `autoOpenOutputNote`/`EditorAccess`) means Obsidian's own
+  Properties panel can rewrite the raw frontmatter first (e.g. an empty `end: `
+  loses its trailing space down to `end:`), and an exact-match regex would
+  silently no-op there, leaving a _completed_ run's note looking exactly like an
+  abandoned one. `end` is set from `session.lastEventTime` (the last check-off)
+  minus `session.pausedMs` (total time spent paused — see the pause/resume
+  bullet under "Interaction model"), not the instant the run is ended — for a
+  natural completion with no pauses the first two collapse to the same instant,
+  but a manual stop can have an arbitrary idle gap between the last check-off
+  and pressing stop, and any pause adds time that `total` (a sum of
+  pause-excluding item durations) doesn't count. Subtracting both keeps
+  `end - start` always equal to `total`, which a Dataview query computing
+  session length from these properties would otherwise get wrong. Timestamps use
+  UTC (`formatTimestamp`, utils/format.ts) rather than local time, matching
+  `renderFilename`'s existing `{{date}}` and keeping output (and tests)
+  independent of the machine's timezone — note that new properties default to
+  Obsidian's plain Text type, so `start`/`end` don't automatically render with
+  its date picker; a user wanting that switches the property's type themselves.
+  `total`/`longest` reuse `formatDuration`'s `HH:MM:SS`, matching the body list
+  and the `**Total:**` line.
 - Duration granularity (minutes-only, or including milliseconds) should be
   configurable eventually, but `HH:MM:SS` is the v1 default.
 - `autoOpenOutputNote` (default **on**) opens the output note automatically the

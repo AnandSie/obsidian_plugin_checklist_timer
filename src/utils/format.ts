@@ -1,3 +1,5 @@
+import { checklistName } from './checklist-name';
+
 const pad = (n: number) => n.toString().padStart(2, '0');
 
 // Shared by formatDuration and formatElapsed's 'hh:mm:ss' case so the
@@ -101,9 +103,15 @@ export function formatTimestamp(ms: number): string {
 	return new Date(ms).toISOString().slice(0, 19);
 }
 
-export function renderFilename(template: string, title: string): string {
-	const date = new Date().toISOString().slice(0, 10);
-	return template.replace(/\{\{date\}\}/g, date).replace(/\{\{title\}\}/g, title);
+// {{title}} is the checklist's full name, {{list}} its list name alone (or the
+// note's name when it has none).
+export function renderFilename(template: string, noteName: string, fileListName: string): string {
+	const values: Record<string, string> = {
+		date: new Date().toISOString().slice(0, 10),
+		title: checklistName(noteName, fileListName),
+		list: fileListName || noteName,
+	};
+	return template.replace(/\{\{(date|title|list)\}\}/g, (_match, key: string) => values[key] ?? '');
 }
 
 // Minutes as a plain numeric YAML value (the `*_minutes` properties), so a

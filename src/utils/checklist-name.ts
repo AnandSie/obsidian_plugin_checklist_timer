@@ -1,3 +1,5 @@
+import { FoundChecklist, findChecklists } from './checklist';
+
 // What a checklist is called: its note's name, followed by its list name if
 // it has one (see GLOSSARY.md).
 
@@ -48,16 +50,59 @@ export function parseListName(tagLine: string): string {
 // unique within the note, because the sidebar remembers collapsed checklists
 // by them.
 export function resolveListNames(tagLines: string[]): string[] {
+	return unique(tagLines.map((line, index) => parseListName(line) || (tagLines.length > 1 ? `List ${index + 1}` : '')));
+}
+
+// Numbers repeats: "Morning", "Morning 2". `key` says when two names count as
+// the same.
+function unique(names: string[], key = (name: string) => name): string[] {
 	const used = new Set<string>();
-	return tagLines.map((line, index) => {
-		const base = parseListName(line) || (tagLines.length > 1 ? `List ${index + 1}` : '');
+	return names.map((base) => {
 		let name = base;
-		for (let n = 2; used.has(name); n++) name = `${base} ${n}`;
-		used.add(name);
+		for (let n = 2; used.has(key(name)); n++) name = `${base} ${n}`;
+		used.add(key(name));
 		return name;
 	});
 }
 
+// Longest list name used in a filename. A list name can be a whole sentence
+// that happens to hold the tag, and file systems refuse names over 255 bytes,
+// which would lose the run note.
+const MAX_FILE_LIST_NAME = 50;
+
+// List names as used in filenames: without what file systems or Obsidian links
+// don't allow, or a leading dot (Obsidian hides those files). Only needed for
+// list names: a note's name already is a filename. Made unique again
+// afterwards, because two names can become the same here and two checklists
+// would then write to one run note. Case is ignored, as macOS and Windows do.
+export function fileListNames(listNames: string[]): string[] {
+	const safe = listNames.map((name) => {
+		const allowed = name.replace(/[\\/:*?"<>|#^[\]]/g, '-').replace(/^[.\s]+/, '');
+		return Array.from(allowed).slice(0, MAX_FILE_LIST_NAME).join('').trim();
+	});
+	return unique(safe, (name) => name.toLowerCase());
+}
+
 export function checklistName(noteName: string, listName: string): string {
 	return listName ? `${noteName} - ${listName}` : noteName;
+}
+
+export interface NamedChecklist extends FoundChecklist {
+	// Unique within the note; empty for an unnamed checklist alone in its note.
+	listName: string;
+	// The list name as used in the run note's filename; see fileListNames.
+	fileListName: string;
+}
+
+// Every checklist in a note with its list name. The sidebar and the run both
+// name checklists through this, so "List 2" is the same one in both.
+export function findNamedChecklists(content: string, checklistTag: string, timedTag: string): NamedChecklist[] {
+	const found = findChecklists(content, checklistTag, timedTag);
+	const names = resolveListNames(found.map((checklist) => checklist.tagLine));
+	const fileNames = fileListNames(names);
+	return found.map((checklist, index) => ({
+		...checklist,
+		listName: names[index] ?? '',
+		fileListName: fileNames[index] ?? '',
+	}));
 }

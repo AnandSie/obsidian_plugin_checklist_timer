@@ -69,13 +69,12 @@ Read before touching check-off detection (`processBlock`) or any note write
     `boolean[]`. Before running the diff, `processBlock` compares item _text_ at
     each shared slot; if any differs, the list moved under us, so it
     re-baselines the cache (already done) and **skips detection for that event**
-    — plus a notice ("the checklist changed while timing; that edit wasn't
-    recorded, timing continues") when a session is active on the block. A pure
-    tail add/remove leaves every shared slot aligned and falls through to the
-    normal diff untouched. One accepted cost: a genuine check-off made in the
-    _same_ editor event as a structural edit is skipped (rare — the user
-    re-ticks); a mid-run rename also trips the notice. Covered by
-    `SessionManager — checklist edited mid-run` in session-manager.test.ts.
+    — plus a warning that the timer can't follow changes when a session is
+    active on the block. A pure tail add/remove leaves every shared slot aligned
+    and falls through to the normal diff untouched. One accepted cost: a genuine
+    check-off made in the _same_ editor event as a structural edit is skipped
+    (rare — the user re-ticks); a mid-run rename also trips the notice. Covered
+    by `SessionManager — checklist edited mid-run` in session-manager.test.ts.
 
 - **A note the plugin writes to could lose data if it's also open in an
   editor.** Originally flagged for the output note: `appendItem`/ `closeRun`
@@ -112,7 +111,7 @@ Read before touching check-off detection (`processBlock`) or any note write
   write" notice. Two checklists in one note collided the same way. Separately, a
   step checked while the run note was still being created also tried to create
   it, and lost its line.
-  - **Fix**: `freeOutputPath` numbers the name when it's taken (unless
+  - **Fix**: `createRunNote` numbers the name when it's taken (unless
     `overwriteExistingFile` is on), and a run's step writes go one at a time
     through `pendingWrites`. The second part matters more now: overlapping
     writes could otherwise split one run over two numbered notes. `closeRun`

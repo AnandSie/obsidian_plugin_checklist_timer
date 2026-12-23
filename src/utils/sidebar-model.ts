@@ -1,6 +1,5 @@
 import type { ActiveRun } from '../session-manager';
-import { findChecklists } from './checklist';
-import { checklistName, resolveListNames } from './checklist-name';
+import { checklistName, findNamedChecklists } from './checklist-name';
 import { formatStepTime } from './format';
 
 // What the checklist sidebar shows, worked out without Obsidian so it can be
@@ -54,15 +53,13 @@ export function buildSidebar(
 ): SidebarChecklist[] {
 	const checklists: (SidebarChecklist & { noteName: string })[] = [];
 	for (const note of notes) {
-		const found = findChecklists(note.content, options.checklistTag, options.timedTag);
 		// Named before completed ones are left out, so "List 2" stays "List 2"
 		// when the first list is done.
-		const listNames = resolveListNames(found.map((checklist) => checklist.tagLine));
-		found.forEach(({ block, timed }, position) => {
+		const found = findNamedChecklists(note.content, options.checklistTag, options.timedTag);
+		for (const { block, timed, listName } of found) {
 			const runHere = run?.filePath === note.path && run.blockStartLine === block.startLine ? run : null;
 			const completed = block.items.every((item) => item.checked);
-			if (completed && !options.showCompleted && !runHere) return;
-			const listName = listNames[position] ?? '';
+			if (completed && !options.showCompleted && !runHere) continue;
 			checklists.push({
 				path: note.path,
 				noteName: note.title,
@@ -78,7 +75,7 @@ export function buildSidebar(
 					...stepTime(runHere, index, now),
 				})),
 			});
-		});
+		}
 	}
 	return checklists
 		.sort((a, b) => {
