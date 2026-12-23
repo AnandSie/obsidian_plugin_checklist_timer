@@ -1556,6 +1556,31 @@ describe('SessionManager — overwrite existing file setting', () => {
 		assert.ok(!notices.some((n) => n.includes('failed to write')));
 	});
 
+	it('stopping while the run note is still being created keeps the step and closes the note', async () => {
+		const { manager, notices } = makeManager(vault, clock, {
+			filenameTemplate: '{{title}} timing',
+		});
+		const file = sourceFile('Week Plan.md');
+		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+
+		let release = () => {};
+		vault.gate = new Promise((resolve) => (release = resolve));
+		clock.advance(1_000);
+		const step = manager.handleFileContent(
+			file,
+			'#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n',
+		);
+		const stop = manager.stopActiveSession();
+		release();
+		await Promise.all([step, stop]);
+
+		const content = vault.files.get('Week Plan timing.md') ?? '';
+		assert.match(content, /^status: stopped$/m);
+		assert.match(content, /## In order\n\n- 00:00:01 - Two\n$/);
+		assert.ok(!notices.some((n) => n.includes('no items timed')));
+	});
+
 	it('on: fully replaces the existing file’s content rather than appending or erroring', async () => {
 		const { manager, notices } = makeManager(vault, clock, {
 			overwriteExistingFile: true,

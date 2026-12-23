@@ -831,6 +831,8 @@ export class SessionManager {
 		this.activeSession = null;
 		this.onStatusChange();
 
+		// A stop, reset or auto-switch can come while a step is still being written.
+		await session.pendingWrites;
 		const outputFile = session.outputFile;
 		let totalMs = 0;
 		// Stringified inside the catch rather than storing the raw `unknown` error — narrowing an

@@ -115,4 +115,5 @@ Read before touching check-off detection (`processBlock`) or any note write
   - **Fix**: `freeOutputPath` numbers the name when it's taken (unless
     `overwriteExistingFile` is on), and a run's step writes go one at a time
     through `pendingWrites`. The second part matters more now: overlapping
-    writes could otherwise split one run over two numbered notes.
+    writes could otherwise split one run over two numbered notes. `closeRun`
+    waits for them too, so stopping mid-write still closes the note.
