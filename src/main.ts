@@ -17,6 +17,13 @@ import { formatElapsed, formatStatusBar } from './utils/format';
 import { computeBarFractions, OUTPUT_NOTE_MARKER, parseDurationMs } from './utils/duration-bars';
 import { CHECKLIST_SIDEBAR_VIEW_TYPE, ChecklistSidebarView } from './checklist-sidebar';
 import { shouldShowNotice } from './utils/notices';
+import {
+	CollapsedChecklists,
+	isCollapsed,
+	removePath,
+	renamePath,
+	setCollapsed,
+} from './utils/collapsed-checklists';
 
 // Status bar tick cadence. formatElapsed only changes visibly every minute
 // for the 'hh:mm' format, but ticking every second regardless is simpler
@@ -25,9 +32,13 @@ import { shouldShowNotice } from './utils/notices';
 // while there's actually something to tick (see start/stopActiveTaskTicker).
 const ACTIVE_TASK_TICK_MS = 1_000;
 
+// What data.json holds: the settings, plus sidebar state that isn't a setting.
+type PluginData = Partial<ChecklistTimerSettings> & { collapsedChecklists?: CollapsedChecklists };
+
 export default class ChecklistTimerPlugin extends Plugin {
 	settings!: ChecklistTimerSettings;
 	sessionManager!: SessionManager;
+	private collapsedChecklists: CollapsedChecklists = {};
 	private statusBarItemEl!: HTMLElement;
 	// Not registerInterval()'d — its lifetime is shorter than the plugin's
 	// (started only while the status bar item is actually showing), so it's
@@ -182,6 +193,34 @@ export default class ChecklistTimerPlugin extends Plugin {
 				});
 			}),
 		);
+
+		// Here rather than in the sidebar, so collapsed checklists follow their
+		// note while the sidebar is closed too.
+		this.registerEvent(
+			this.app.vault.on('rename', (file, oldPath) =>
+				this.updateCollapsed(renamePath(this.collapsedChecklists, oldPath, file.path)),
+			),
+		);
+		this.registerEvent(
+			this.app.vault.on('delete', (file) =>
+				this.updateCollapsed(removePath(this.collapsedChecklists, file.path)),
+			),
+		);
+	}
+
+	isCollapsed(path: string, listName: string): boolean {
+		return isCollapsed(this.collapsedChecklists, path, listName);
+	}
+
+	setCollapsed(path: string, listName: string, collapsed: boolean) {
+		this.updateCollapsed(setCollapsed(this.collapsedChecklists, path, listName, collapsed));
+	}
+
+	private updateCollapsed(next: CollapsedChecklists) {
+		if (next === this.collapsedChecklists) return;
+		this.collapsedChecklists = next;
+		// Not saveSettings(): no setting changed, so nothing needs redrawing.
+		void this.writeData();
 	}
 
 	onunload() {
@@ -350,15 +389,18 @@ export default class ChecklistTimerPlugin extends Plugin {
 		// saving some unrelated setting, and that machinery isn't worth it for
 		// a cosmetic default. Existing users (the author included) enable it
 		// once per vault; called out in the release notes.
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<ChecklistTimerSettings>,
-		);
+		const { collapsedChecklists, ...settings } = ((await this.loadData()) ?? {}) as PluginData;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, settings);
+		this.collapsedChecklists = collapsedChecklists ?? {};
+	}
+
+	private async writeData() {
+		const data: PluginData = { ...this.settings, collapsedChecklists: this.collapsedChecklists };
+		await this.saveData(data);
 	}
 
 	async saveSettings() {
-		await this.saveData(this.settings);
+		await this.writeData();
 		this.sessionManager.updateSettings(this.settings);
 		this.updateActiveTaskStatusBar();
 		for (const view of this.sidebarViews()) void view.refresh();

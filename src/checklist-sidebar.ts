@@ -13,10 +13,10 @@ import {
 } from 'obsidian';
 import type { SessionManager } from './session-manager';
 import type { ChecklistTimerSettings } from './settings-schema';
-import { buildSidebar, SidebarGroup, SidebarNote, SidebarStep } from './utils/sidebar-model';
+import { buildSidebar, SidebarChecklist, SidebarNote, SidebarStep } from './utils/sidebar-model';
 
-// The checklist sidebar: every checklist in the vault, grouped by note, with
-// the run's step times next to its steps. See
+// The checklist sidebar: every checklist in the vault, each under its own name
+// and collapsible, with the run's step times next to its steps. See
 // docs/adr/0001-own-checklist-sidebar.md. What to show is worked out in
 // utils/sidebar-model.ts; this file only draws it and handles clicks.
 
@@ -35,6 +35,8 @@ function stepKey(path: string, line: number): string {
 export interface ChecklistSidebarHost {
 	settings: ChecklistTimerSettings;
 	sessionManager: SessionManager;
+	isCollapsed(path: string, listName: string): boolean;
+	setCollapsed(path: string, listName: string, collapsed: boolean): void;
 }
 
 export class ChecklistSidebarView extends ItemView {
@@ -123,12 +125,11 @@ export class ChecklistSidebarView extends ItemView {
 
 	// Called when the run starts, records a step, pauses, resumes or ends:
 	// redraws the run header and the times, or everything when the run moved
-	// to another note. The per-second tick goes through updateTimes instead.
+	// to another checklist. The per-second tick goes through updateTimes instead.
 	onRunChanged(): void {
-		// A run that started or ended in another note moves which group comes
+		// A run that started or ended in another checklist moves which one comes
 		// first, so that needs a full redraw.
-		const runPath = this.host.sessionManager.getActiveRun()?.filePath ?? null;
-		if (runPath !== this.drawnRunPath) {
+		if (this.runKey() !== this.drawnRunKey) {
 			void this.refresh();
 			return;
 		}
@@ -136,8 +137,13 @@ export class ChecklistSidebarView extends ItemView {
 		this.updateTimes();
 	}
 
-	// The note whose group was drawn first as holding the run.
-	private drawnRunPath: string | null = null;
+	// The checklist that was drawn first as holding the run.
+	private drawnRunKey: string | null = null;
+
+	private runKey(): string | null {
+		const run = this.host.sessionManager.getActiveRun();
+		return run && stepKey(run.filePath, run.blockStartLine);
+	}
 
 	private async readTaggedNotes(): Promise<SidebarNote[]> {
 		// The metadata cache knows each note's tags; only notes carrying one of
@@ -171,7 +177,7 @@ export class ChecklistSidebarView extends ItemView {
 		return (tags ?? []).some((t) => needles.some((needle) => t.tag.toLowerCase().includes(needle)));
 	}
 
-	private model(showCompleted = this.host.settings.showCompletedChecklists): SidebarGroup[] {
+	private model(showCompleted = this.host.settings.showCompletedChecklists): SidebarChecklist[] {
 		const settings = this.host.settings;
 		return buildSidebar(
 			this.notes,
@@ -199,10 +205,10 @@ export class ChecklistSidebarView extends ItemView {
 		root.createDiv({ cls: 'checklist-timer-sidebar-header' });
 		this.renderHeader();
 
-		const groups = this.model();
-		this.noteRecorded(groups);
-		this.drawnRunPath = this.host.sessionManager.getActiveRun()?.filePath ?? null;
-		if (groups.length === 0) {
+		const checklists = this.model();
+		this.noteRecorded(checklists);
+		this.drawnRunKey = this.runKey();
+		if (checklists.length === 0) {
 			// Hidden because they're all done, or none exist at all?
 			const allDone = this.model(true).length > 0;
 			root.createEl('p', {
@@ -212,15 +218,15 @@ export class ChecklistSidebarView extends ItemView {
 					: `No checklists yet. Put ${this.host.settings.checklistTag} on the line above a list of checkboxes.`,
 			});
 		}
-		for (const group of groups) {
+		for (const checklist of checklists) {
 			if (generation !== this.renderGeneration) return;
-			await this.renderGroup(root, group, child);
+			await this.renderChecklist(root, checklist, child);
 		}
 		root.scrollTop = scrollTop;
 		this.syncTicker();
 	}
 
-	// The run card at the top: note, current step with its running time, how
+	// The run card at the top: checklist, current step with its running time, how
 	// far along the run is, and pause/resume and stop.
 	private renderHeader(): void {
 		const header = this.contentEl.querySelector<HTMLElement>('.checklist-timer-sidebar-header');
@@ -235,11 +241,12 @@ export class ChecklistSidebarView extends ItemView {
 		header.show();
 		const paused = run.pausedAt !== null;
 		header.toggleClass('is-paused', paused);
-		const title = this.notes.find((note) => note.path === run.filePath)?.title ?? run.filePath;
-		const steps =
-			this.model()
-				.find((group) => group.hasRun)
-				?.checklists.find((checklist) => checklist.startLine === run.blockStartLine)?.steps ?? [];
+		const checklist = this.model().find((candidate) => candidate.hasRun);
+		// No checklist when lines were added above it during the run: fall back
+		// to the note's name.
+		const title =
+			checklist?.name ?? this.notes.find((note) => note.path === run.filePath)?.title ?? run.filePath;
+		const steps = checklist?.steps ?? [];
 		const current = steps.find((step) => step.live);
 
 		const top = header.createDiv({ cls: 'checklist-timer-run-top' });
@@ -275,27 +282,43 @@ export class ChecklistSidebarView extends ItemView {
 		button.addEventListener('click', onClick);
 	}
 
-	private async renderGroup(root: HTMLElement, group: SidebarGroup, child: Component): Promise<void> {
-		const groupEl = root.createDiv({
-			cls: 'checklist-timer-group',
-			attr: { 'data-path': group.path },
+	private async renderChecklist(root: HTMLElement, checklist: SidebarChecklist, child: Component): Promise<void> {
+		const el = root.createDiv({ cls: 'checklist-timer-checklist' });
+		if (checklist.hasRun) el.addClass('has-run');
+		const heading = el.createDiv({
+			cls: 'checklist-timer-checklist-title',
+			attr: { role: 'button', tabindex: '0' },
 		});
-		if (group.hasRun) groupEl.addClass('has-run');
-		const heading = groupEl.createDiv({ cls: 'checklist-timer-group-title' });
-		if (group.hasRun) setIcon(heading.createSpan({ cls: 'checklist-timer-group-icon' }), 'timer');
-		heading.createSpan({ cls: 'checklist-timer-group-name', text: group.title });
-		const open = group.checklists.reduce(
-			(count, checklist) => count + checklist.steps.filter((step) => !step.checked).length,
-			0,
-		);
-		heading.createSpan({ cls: 'checklist-timer-group-count', text: String(open) });
+		setIcon(heading.createSpan({ cls: 'checklist-timer-checklist-arrow' }), 'chevron-down');
+		if (checklist.hasRun) setIcon(heading.createSpan({ cls: 'checklist-timer-checklist-icon' }), 'timer');
+		heading.createSpan({ cls: 'checklist-timer-checklist-name', text: checklist.name });
+		const open = checklist.steps.filter((step) => !step.checked).length;
+		heading.createSpan({ cls: 'checklist-timer-checklist-count', text: String(open) });
 
-		for (const checklist of group.checklists) {
-			const listEl = groupEl.createDiv({ cls: 'checklist-timer-list' });
-			if (checklist.timed) listEl.addClass('is-timed');
-			for (const step of checklist.steps) {
-				await this.renderStep(listEl, group.path, step, child);
-			}
+		// Steps of a collapsed checklist are drawn but hidden, so opening it is
+		// instant and doesn't redraw the sidebar.
+		const listEl = el.createDiv({ cls: 'checklist-timer-list' });
+		if (checklist.timed) listEl.addClass('is-timed');
+		const show = (collapsed: boolean) => {
+			el.toggleClass('is-collapsed', collapsed);
+			heading.setAttribute('aria-expanded', String(!collapsed));
+		};
+		show(this.host.isCollapsed(checklist.path, checklist.listName));
+		const toggle = () => {
+			const collapsed = !this.host.isCollapsed(checklist.path, checklist.listName);
+			this.host.setCollapsed(checklist.path, checklist.listName, collapsed);
+			show(collapsed);
+		};
+		heading.addEventListener('click', toggle);
+		heading.addEventListener('keydown', (evt) => {
+			if (evt.key !== 'Enter' && evt.key !== ' ') return;
+			// Space would scroll the sidebar.
+			evt.preventDefault();
+			if (!evt.repeat) toggle();
+		});
+
+		for (const step of checklist.steps) {
+			await this.renderStep(listEl, checklist.path, step, child);
 		}
 	}
 
@@ -335,18 +358,16 @@ export class ChecklistSidebarView extends ItemView {
 	}
 
 	// Finds steps whose time was recorded since the last look.
-	private noteRecorded(groups: SidebarGroup[]): void {
+	private noteRecorded(checklists: SidebarChecklist[]): void {
 		if (!this.host.sessionManager.getActiveRun()) {
 			this.knownRecorded = null;
 			this.recordedAt.clear();
 			return;
 		}
 		const now = new Set<string>();
-		for (const group of groups) {
-			for (const checklist of group.checklists) {
-				for (const step of checklist.steps) {
-					if (step.time !== null && !step.live) now.add(stepKey(group.path, step.line));
-				}
+		for (const checklist of checklists) {
+			for (const step of checklist.steps) {
+				if (step.time !== null && !step.live) now.add(stepKey(checklist.path, step.line));
 			}
 		}
 		// The first look at a run (sidebar opened mid-run) flashes nothing.
@@ -425,19 +446,18 @@ export class ChecklistSidebarView extends ItemView {
 	}
 
 	private updateTimes(): void {
-		const groups = this.model();
-		this.noteRecorded(groups);
-		for (const group of groups) {
-			for (const checklist of group.checklists) {
-				for (const step of checklist.steps) {
-					const cell = this.timeCells.get(stepKey(group.path, step.line));
-					if (!cell) continue;
-					cell.setText(step.time ?? '');
-					cell.toggleClass('is-live', step.live);
-					cell.parentElement?.toggleClass('is-current', step.live);
-					if (cell.parentElement) this.flashIfRecent(cell.parentElement, stepKey(group.path, step.line));
-					if (step.live) this.headerTimeEl?.setText(step.time ?? '');
-				}
+		const checklists = this.model();
+		this.noteRecorded(checklists);
+		for (const checklist of checklists) {
+			for (const step of checklist.steps) {
+				const key = stepKey(checklist.path, step.line);
+				const cell = this.timeCells.get(key);
+				if (!cell) continue;
+				cell.setText(step.time ?? '');
+				cell.toggleClass('is-live', step.live);
+				cell.parentElement?.toggleClass('is-current', step.live);
+				if (cell.parentElement) this.flashIfRecent(cell.parentElement, key);
+				if (step.live) this.headerTimeEl?.setText(step.time ?? '');
 			}
 		}
 		this.syncTicker();

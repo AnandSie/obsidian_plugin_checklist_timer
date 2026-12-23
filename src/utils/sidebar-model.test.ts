@@ -6,8 +6,8 @@ import type { ActiveRun } from '../session-manager';
 const OPTS = { checklistTag: '#checklist', timedTag: '#timed', showCompleted: true };
 
 describe('buildSidebar', () => {
-	it('groups checklists by note, sorted by title, and leaves out notes without one', () => {
-		const groups = buildSidebar(
+	it('sorts checklists by note name, and leaves out notes without one', () => {
+		const checklists = buildSidebar(
 			[
 				{ path: 'b.md', title: 'Beta', content: '#checklist\n- [ ] B1\n' },
 				{ path: 'none.md', title: 'Aaa', content: '- [ ] untagged\n' },
@@ -19,18 +19,18 @@ describe('buildSidebar', () => {
 		);
 
 		assert.deepEqual(
-			groups.map((g) => g.title),
+			checklists.map((c) => c.name),
 			['Alpha', 'Beta'],
 		);
-		assert.equal(groups[0]?.checklists[0]?.timed, true);
-		assert.equal(groups[1]?.checklists[0]?.timed, false);
-		assert.deepEqual(groups[0]?.checklists[0]?.steps, [
+		assert.equal(checklists[0]?.timed, true);
+		assert.equal(checklists[1]?.timed, false);
+		assert.deepEqual(checklists[0]?.steps, [
 			{ line: 1, text: 'A1', checked: true, time: null, live: false },
 			{ line: 2, text: 'A2', checked: false, time: null, live: false },
 		]);
 	});
 
-	it('puts the note of the run in progress first and marks it', () => {
+	it('puts the checklist of the run in progress first and marks it', () => {
 		const run: ActiveRun = {
 			filePath: 'z.md',
 			blockStartLine: 1,
@@ -39,7 +39,7 @@ describe('buildSidebar', () => {
 			currentStartTime: 0,
 			pausedAt: null,
 		};
-		const groups = buildSidebar(
+		const checklists = buildSidebar(
 			[
 				{ path: 'a.md', title: 'Alpha', content: '#checklist\n- [ ] A\n' },
 				{ path: 'z.md', title: 'Zulu', content: '#timed\n- [x] Start\n- [ ] Z\n' },
@@ -50,10 +50,44 @@ describe('buildSidebar', () => {
 		);
 
 		assert.deepEqual(
-			groups.map((g) => [g.title, g.hasRun]),
+			checklists.map((c) => [c.name, c.hasRun]),
 			[
 				['Zulu', true],
 				['Alpha', false],
+			],
+		);
+	});
+
+	it('moves only the checklist being timed to the top, and keeps the rest in note order', () => {
+		const run: ActiveRun = {
+			filePath: 'b.md',
+			blockStartLine: 4,
+			recorded: [],
+			currentIndex: 1,
+			currentStartTime: 0,
+			pausedAt: null,
+		};
+		const checklists = buildSidebar(
+			[
+				{
+					path: 'b.md',
+					title: 'B',
+					content: '#timed Zed\n- [ ] 1\n\n#timed Mid\n- [x] 2\n- [ ] 3\n\n#timed Abc\n- [ ] 4\n',
+				},
+				{ path: 'a.md', title: 'A', content: '#timed\n- [ ] 5\n' },
+			],
+			OPTS,
+			run,
+			0,
+		);
+
+		assert.deepEqual(
+			checklists.map((c) => [c.name, c.hasRun]),
+			[
+				['B - Mid', true],
+				['A', false],
+				['B - Zed', false],
+				['B - Abc', false],
 			],
 		);
 	});
@@ -68,8 +102,7 @@ describe('buildSidebar', () => {
 			currentStartTime: 65_000,
 			pausedAt: null,
 		};
-		const steps = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 75_000)[0]?.checklists[0]
-			?.steps;
+		const steps = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 75_000)[0]?.steps;
 
 		assert.deepEqual(
 			steps?.map((s) => [s.text, s.time, s.live]),
@@ -92,8 +125,7 @@ describe('buildSidebar', () => {
 			currentStartTime: 0,
 			pausedAt: 3_000,
 		};
-		const steps = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 60_000)[0]?.checklists[0]
-			?.steps;
+		const steps = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 60_000)[0]?.steps;
 
 		assert.equal(steps?.[1]?.time, '00:03');
 	});
@@ -108,7 +140,7 @@ describe('buildSidebar', () => {
 			currentStartTime: 0,
 			pausedAt: null,
 		};
-		const other = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 5_000)[0]?.checklists[1];
+		const other = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 5_000)[1];
 
 		assert.deepEqual(
 			other?.steps.map((s) => s.time),
@@ -130,7 +162,7 @@ describe('buildSidebar', () => {
 			OPTS,
 			run,
 			3_725_000,
-		)[0]?.checklists[0]?.steps;
+		)[0]?.steps;
 
 		assert.equal(steps?.[1]?.time, '1:02:05');
 	});
@@ -138,8 +170,8 @@ describe('buildSidebar', () => {
 	describe('hiding completed checklists', () => {
 		const HIDE = { ...OPTS, showCompleted: false };
 
-		it('leaves out a checklist whose steps are all checked, and a note left with none', () => {
-			const groups = buildSidebar(
+		it('leaves out a checklist whose steps are all checked, and keeps the names of the others', () => {
+			const checklists = buildSidebar(
 				[
 					{ path: 'a.md', title: 'A', content: '#checklist\n- [x] Done\n- [x] Done too\n' },
 					{
@@ -154,20 +186,20 @@ describe('buildSidebar', () => {
 			);
 
 			assert.deepEqual(
-				groups.map((g) => [g.title, g.checklists.map((c) => c.steps.map((s) => s.text))]),
-				[['B', [['Half', 'Open']]]],
+				checklists.map((c) => [c.name, c.steps.map((s) => s.text)]),
+				[['B - List 2', ['Half', 'Open']]],
 			);
 		});
 
 		it('shows completed checklists when the setting is on', () => {
-			const groups = buildSidebar(
+			const checklists = buildSidebar(
 				[{ path: 'a.md', title: 'A', content: '#checklist\n- [x] Done\n' }],
 				OPTS,
 				null,
 				0,
 			);
 
-			assert.equal(groups.length, 1);
+			assert.equal(checklists.length, 1);
 		});
 
 		it('never hides the checklist holding the run in progress', () => {
@@ -179,14 +211,14 @@ describe('buildSidebar', () => {
 				currentStartTime: 0,
 				pausedAt: null,
 			};
-			const groups = buildSidebar(
+			const checklists = buildSidebar(
 				[{ path: 'w.md', title: 'W', content: '#timed\n- [x] Start\n- [x] Last\n' }],
 				HIDE,
 				run,
 				0,
 			);
 
-			assert.equal(groups.length, 1);
+			assert.equal(checklists.length, 1);
 		});
 	});
 });

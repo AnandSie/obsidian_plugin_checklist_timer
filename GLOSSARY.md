@@ -8,6 +8,13 @@ tag. Every timed checklist is also a checklist; not every checklist is timed.
 _Avoid_: calling a timed checklist just "checklist" where the difference
 matters.
 
+**List name** — the text written next to a checklist's tag. An unnamed checklist
+that shares its note with others is called by its position: "List 1", "List 2".
+
+**Checklist name** — what a checklist is called: its note's name, followed by
+its list name if it has one. _Avoid_: group (the sidebar shows checklists, not
+groups of them).
+
 **Step** — one item of a checklist. Each step's recorded time is the time since
 the previous step was checked off.
 

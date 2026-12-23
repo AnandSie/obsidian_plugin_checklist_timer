@@ -54,14 +54,21 @@ settings, or to a button with the Commander plugin.
 ## Checklist sidebar
 
 Click the ribbon icon, or run "Open checklists", to show every checklist in your
-vault in the right sidebar, grouped by note. A checklist is a list with
+vault in the right sidebar, sorted by note. A checklist is a list with
 `#checklist` (configurable) on the line directly above it; a `#Timed` list shows
 there too. Step text is drawn by Obsidian itself, so links work and Dataview
 inline queries (`` `= this.file.name` ``) show their result.
 
+- A checklist goes by its note's name. Write a name next to the tag to add it:
+  `#Timed Morning routine` in the note "Week Plan" shows as "Week Plan - Morning
+  routine". Unnamed checklists that share a note are numbered: "Week Plan - List
+  2".
+- Click a checklist's title to collapse it, and again to open it. Collapsed
+  checklists stay collapsed when you restart Obsidian. Renaming a checklist
+  opens it again; renaming or moving its note doesn't.
 - Tick a step in the sidebar and it's checked off in the note, timed exactly as
   if you'd ticked it in the note itself.
-- While a run is going, its note comes first. Each step already checked off
+- While a run is going, its checklist comes first. Each step already checked off
   shows its time, and the current step shows a running time. Pause, resume and
   stop sit at the top.
 - Click a step's text to jump to its line in the note.
