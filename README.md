@@ -120,7 +120,10 @@ it had timed) and the second starts — this is configurable.
   tag, or the note's name if it has none). Characters a filename can't hold
   become `-`, and long list names are shortened. With `{{list}}` but no
   `{{title}}`, lists with the same name in different notes get the same
-  filename.
+  filename. If the name is taken, for example by an earlier run the same day,
+  the new note gets a number: `… timing 2`.
+- **Overwrite existing file** — replace whatever note has the name, even one you
+  wrote yourself, instead of numbering the new one (default off).
 
 ## Example output
 

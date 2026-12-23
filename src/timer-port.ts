@@ -14,7 +14,9 @@ export interface VaultAccess {
 	// session-manager.test.ts), so this is a port, same as EditorAccess below.
 	getExistingFile(path: string): TFile | null;
 	createFolder(path: string): Promise<unknown>;
-	create(path: string, content: string): Promise<TFile>;
+	// Null when the file was created but Obsidian doesn't index it (a path with
+	// a dot-prefixed folder); its types don't say so.
+	create(path: string, content: string): Promise<TFile | null>;
 	read(file: TFile): Promise<string>;
 	modify(file: TFile, content: string): Promise<void>;
 }

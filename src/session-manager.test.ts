@@ -49,7 +49,7 @@ class FakeVault implements VaultAccess {
 	async create(path: string, content: string): Promise<TFile> {
 		if (this.gate) await this.gate;
 		if (this.files.has(path) || this.folders.has(path)) {
-			throw new Error(`already exists: ${path}`);
+			throw new Error('File already exists.');
 		}
 		this.files.set(path, content);
 		return { path } as unknown as TFile;
@@ -1577,28 +1577,226 @@ describe('SessionManager — overwrite existing file setting', () => {
 		clock = new FakeClock();
 	});
 
-	it('off (default): fails to write and reports the existing "already exists" error', async () => {
-		const { manager, notices } = makeManager(vault, clock, {
+	// Runs a checklist from its first step to its last, starting from it unchecked.
+	async function runChecklist(
+		manager: SessionManager,
+		file: TFile,
+		steps: string[],
+		stepMs = 1_000,
+	) {
+		const content = (checked: number) =>
+			'#timed\n' + steps.map((step, i) => `- [${i < checked ? 'x' : ' '}] ${step}\n`).join('');
+		await manager.handleFileContent(file, content(0));
+		for (let checked = 1; checked <= steps.length; checked++) {
+			if (checked > 1) clock.advance(stepMs);
+			await manager.handleFileContent(file, content(checked));
+		}
+	}
+
+	it('off (default): a run keeps its times in the next free name, leaving the existing file alone', async () => {
+		const { manager, notices, noticeOptions } = makeManager(vault, clock, {
 			filenameTemplate: '{{title}} timing',
 		});
 		const file = sourceFile('Week Plan.md');
 
-		vault.files.set('Week Plan timing.md', 'pre-existing content');
+		await runChecklist(manager, file, ['Start', 'Two', 'Three']);
+		const first = vault.files.get('Week Plan timing.md');
+		await runChecklist(manager, file, ['Start', 'Two', 'Three'], 4_000);
+		await runChecklist(manager, file, ['Start', 'Two', 'Three'], 9_000);
 
-		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n');
-		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n');
+		assert.deepEqual(
+			[...vault.files.keys()],
+			['Week Plan timing.md', 'Week Plan timing 2.md', 'Week Plan timing 3.md'],
+			'one run note per run, with every step of a run in the same note',
+		);
+		assert.equal(vault.files.get('Week Plan timing.md'), first, 'the first run note must not change');
+		const second = vault.files.get('Week Plan timing 2.md') ?? '';
+		assert.match(second, /## In order\n\n- 00:00:04 - Two\n- 00:00:04 - Three\n$/);
+		assert.match(second, /^status: completed$/m);
+		assert.match(vault.files.get('Week Plan timing 3.md') ?? '', /\*\*Total:\*\* 00:00:18/);
+		assert.ok(!notices.some((n) => n.includes('failed to write')));
+		assert.deepEqual(
+			noticeOptions.filter((options) => options?.autoOpen).map((options) => options?.outputFile?.path),
+			['Week Plan timing.md', 'Week Plan timing 2.md', 'Week Plan timing 3.md'],
+			'each finish notice opens its own run note',
+		);
+	});
+
+	it('off: two checklists whose run notes get the same name each keep their own', async () => {
+		const { manager } = makeManager(vault, clock, {
+			// Without {{title}} or {{list}}, every checklist gets this name.
+			filenameTemplate: 'Timing',
+			resetOnCompletion: false,
+		});
+		const file = sourceFile('Week Plan.md');
+		const note = (a: string, b: string) =>
+			`#timed\n- [${a[0]}] A1\n- [${a[1]}] A2\n\n#timed\n- [${b[0]}] B1\n- [${b[1]}] B2\n`;
+
+		await manager.handleFileContent(file, note('  ', '  '));
+		for (const [a, b] of [['x ', '  '], ['xx', '  '], ['xx', 'x '], ['xx', 'xx']] as const) {
+			await manager.handleFileContent(file, note(a, b));
+			clock.advance(1_000);
+		}
+
+		assert.match(vault.files.get('Timing.md') ?? '', /- 00:00:01 - A2\n$/);
+		assert.match(vault.files.get('Timing 2.md') ?? '', /- 00:00:01 - B2\n$/);
+	});
+
+	it('off: a folder with the run note’s name is skipped too', async () => {
+		const { manager } = makeManager(vault, clock, { filenameTemplate: '{{title}} timing' });
+		vault.folders.add('Week Plan timing.md');
+
+		await runChecklist(manager, sourceFile('Week Plan.md'), ['Start', 'Two']);
+
+		assert.deepEqual([...vault.files.keys()], ['Week Plan timing 2.md']);
+	});
+
+	it('off: a name that differs only in case counts as taken, as it does on macOS and Windows', async () => {
+		const create = vault.create.bind(vault);
+		vault.create = async (path, content) => {
+			if ([...vault.files.keys()].some((p) => p.toLowerCase() === path.toLowerCase())) {
+				throw new Error('File already exists.');
+			}
+			return create(path, content);
+		};
+		const { manager, notices } = makeManager(vault, clock, { filenameTemplate: '{{title}} timing' });
+		vault.files.set('week plan timing.md', 'an earlier run');
+
+		await runChecklist(manager, sourceFile('Week Plan.md'), ['Start', 'Two']);
+
+		assert.deepEqual([...vault.files.keys()], ['week plan timing.md', 'Week Plan timing 2.md']);
+		assert.ok(!notices.some((n) => n.includes('failed to write')));
+	});
+
+	it('reports a run note Obsidian cannot see, without making another for each step', async () => {
+		for (const overwriteExistingFile of [false, true]) {
+			vault = new FakeVault();
+			const created: string[] = [];
+			// Obsidian writes a note in a folder like ".timings" but doesn't index it.
+			vault.create = async (path) => {
+				if (created.includes(path)) throw new Error('File already exists.');
+				created.push(path);
+				return null as unknown as TFile;
+			};
+			const { manager, notices } = makeManager(vault, clock, {
+				filenameTemplate: '{{title}} timing',
+				overwriteExistingFile,
+			});
+
+			await runChecklist(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three', 'Four']);
+
+			assert.deepEqual(created, ['Week Plan timing.md']);
+			assert.equal(notices.filter((n) => n.includes('failed to write')).length, 3);
+		}
+	});
+
+	it('off: another write error is reported, even when the path says "already exists"', async () => {
+		let attempts = 0;
+		vault.create = async (path) => {
+			// Far past any real number of tries, so a retry loop ends the test.
+			if (++attempts > 50) throw new Error('gave up');
+			throw new Error(`ENAMETOOLONG: name too long, open '${path}'`);
+		};
+		const { manager, notices } = makeManager(vault, clock, { filenameTemplate: '{{title}} timing' });
+
+		await runChecklist(manager, sourceFile('Check it already exists.md'), ['Start', 'Two']);
+
+		assert.equal(attempts, 1);
+		assert.ok(notices.some((n) => n.includes('failed to write') && n.includes('ENAMETOOLONG')));
+	});
+
+	// Both start with checklist A's step "A2" still being written to its run note.
+	// Then each of `marksB` is checked in turn, 2 seconds apart, before that write ends.
+	async function whileWritingA2(marksA: string, marksB: string[]) {
+		const { manager } = makeManager(vault, clock, { resetOnCompletion: false });
+		const file = sourceFile('Week Plan.md');
+		const list = (name: string, marks: string) =>
+			`#timed ${name}\n` + [...marks].map((m, i) => `- [${m}] ${name}${i + 1}\n`).join('');
+		const note = (a: string, b: string) =>
+			manager.handleFileContent(file, `${list('A', a)}\n${list('B', b)}`);
+		await note(marksA.replace(/x/g, ' '), '   ');
+		await note(marksA.replace(/x/g, ' ').replace(' ', 'x'), '   ');
+		let release = () => {};
+		vault.gate = new Promise((resolve) => (release = resolve));
 		clock.advance(1_000);
-		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n');
+		const pending = [note(marksA, '   ')];
+		for (const marks of marksB) {
+			// Lets everything but the held-up write finish, as between two real clicks.
+			await new Promise((resolve) => setImmediate(resolve));
+			clock.advance(2_000);
+			pending.push(note(marksA, marks));
+		}
+		await new Promise((resolve) => setImmediate(resolve));
+		release();
+		await Promise.all(pending);
+		return { manager, note };
+	}
 
-		assert.equal(
-			vault.files.get('Week Plan timing.md'),
-			'pre-existing content',
-			'the pre-existing file must be left untouched',
+	it('auto-switch: a step of the new run counts while the old run is still being written', async () => {
+		await whileWritingA2('xx ', ['x  ', 'xx ']);
+
+		assert.match(vault.findContent('- A timing') ?? '', /^status: stopped$/m);
+		assert.match(vault.findContent('- B timing') ?? '', /## In order\n\n- 00:00:02 - B2\n$/);
+	});
+
+	it('a run whose last step is still being written does not end the next run', async () => {
+		const { manager, note } = await whileWritingA2('xx', ['x  ']);
+
+		assert.equal(manager.getActiveTask()?.name, 'B2');
+		await note('xx', 'xx ');
+		assert.match(vault.findContent('- B timing') ?? '', /^status: running$/m);
+	});
+
+	it('off: a step checked while the run note is still being created goes into that same note', async () => {
+		const { manager, notices } = makeManager(vault, clock, {
+			filenameTemplate: '{{title}} timing',
+		});
+		const file = sourceFile('Week Plan.md');
+		const note = (marks: string) =>
+			`#timed\n- [${marks[0]}] Start\n- [${marks[1]}] Two\n- [${marks[2]}] Three\n- [${marks[3]}] Four\n`;
+		await manager.handleFileContent(file, note('    '));
+		await manager.handleFileContent(file, note('x   '));
+
+		let release = () => {};
+		vault.gate = new Promise((resolve) => (release = resolve));
+		clock.advance(1_000);
+		const two = manager.handleFileContent(file, note('xx  '));
+		clock.advance(2_000);
+		const three = manager.handleFileContent(file, note('xxx '));
+		release();
+		await Promise.all([two, three]);
+
+		assert.deepEqual([...vault.files.keys()], ['Week Plan timing.md']);
+		assert.match(
+			vault.files.get('Week Plan timing.md') ?? '',
+			/## In order\n\n- 00:00:01 - Two\n- 00:00:02 - Three\n$/,
 		);
-		assert.ok(
-			notices.some((n) => n.includes('failed to write to') && n.includes('already exists')),
-			'the existing "file already exists" error notice must still fire',
+		assert.ok(!notices.some((n) => n.includes('failed to write')));
+	});
+
+	it('stopping while the run note is still being created keeps the step and closes the note', async () => {
+		const { manager, notices } = makeManager(vault, clock, {
+			filenameTemplate: '{{title}} timing',
+		});
+		const file = sourceFile('Week Plan.md');
+		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+
+		let release = () => {};
+		vault.gate = new Promise((resolve) => (release = resolve));
+		clock.advance(1_000);
+		const step = manager.handleFileContent(
+			file,
+			'#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n',
 		);
+		const stop = manager.stopActiveSession();
+		release();
+		await Promise.all([step, stop]);
+
+		const content = vault.files.get('Week Plan timing.md') ?? '';
+		assert.match(content, /^status: stopped$/m);
+		assert.match(content, /## In order\n\n- 00:00:01 - Two\n$/);
+		assert.ok(!notices.some((n) => n.includes('no items timed')));
 	});
 
 	it('on: fully replaces the existing file’s content rather than appending or erroring', async () => {

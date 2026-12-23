@@ -228,9 +228,17 @@ rather than batching everything until the end:
   alone, characters a filename can't hold become `-`, and the list name is cut
   short: a tag inside a long sentence makes the whole sentence the name, and a
   filename that is too long would lose the run note. Names that become the same
-  that way get a number, so two checklists in one note never share a run note.
+  that way get a number, so two checklists in one note never share a run note
+  (if the filename template leaves the name out, the numbering below keeps them
+  apart).
 - Filename: configurable via a template (further templating, e.g. reusing the
   user's existing Templater templates, is a future idea — not v1).
+- Name already taken (the default template gives every run of a checklist on one
+  day the same name): the new run note gets the next free number, `… timing 2`.
+  Failing would lose the run's times, and asking would interrupt the run. The
+  free name is picked when the note is created, not when the run starts. With
+  `overwriteExistingFile` on, the existing note is replaced instead, whichever
+  checklist it belongs to.
 - Content format (v1): a simple bulleted list of `duration - item name`,
   duration formatted as `HH:MM:SS`.
 - The run note carries Obsidian properties (YAML frontmatter), shaped so

@@ -104,3 +104,17 @@ Read before touching check-off detection (`processBlock`) or any note write
     (open the output note and/or a recurring checklist mid-session, keep
     checking off items) since the real `workspace.iterateAllLeaves()` wiring in
     main.ts itself isn't exercised by that test suite.
+
+- **A second run on the same day lost its times.** The default filename is the
+  date plus the note's title, so the second run note's path already existed,
+  `vault.create()` threw on every step, and each step only showed a "failed to
+  write" notice. Two checklists in one note collided the same way. Separately, a
+  step checked while the run note was still being created also tried to create
+  it, and lost its line.
+  - **Fix**: `createRunNote` numbers the name when it's taken (unless
+    `overwriteExistingFile` is on), and a run's step writes go one at a time
+    through `pendingWrites`. The second part matters more now: overlapping
+    writes could otherwise split one run over two numbered notes. `closeRun`
+    waits for them too, so stopping mid-write still closes the note, and only
+    ends the run it was called for: a step written late used to end the next
+    one.

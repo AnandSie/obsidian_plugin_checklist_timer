@@ -126,7 +126,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Overwrite existing file',
-				desc: 'If a file already exists at the output path — any file, not just one this plugin previously wrote — replace its contents entirely instead of showing an error. Off by default to avoid accidentally discarding an existing file.',
+				desc: 'If a file already exists at the output path — any file, not just one this plugin previously wrote — replace its contents entirely. When off (the default), the new note gets a number after its name instead, so no run is lost.',
 				control: {
 					type: 'toggle',
 					key: 'overwriteExistingFile',
@@ -382,7 +382,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName('Overwrite existing file')
 			.setDesc(
-				'If a file already exists at the output path — any file, not just one this plugin previously wrote — replace its contents entirely instead of showing an error. Off by default to avoid accidentally discarding an existing file.',
+				'If a file already exists at the output path — any file, not just one this plugin previously wrote — replace its contents entirely. When off (the default), the new note gets a number after its name instead, so no run is lost.',
 			)
 			.addToggle((toggle) =>
 				toggle
