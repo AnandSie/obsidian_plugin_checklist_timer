@@ -307,6 +307,9 @@ export class ChecklistSidebarView extends ItemView {
 		const toggle = () => {
 			const collapsed = !this.host.isCollapsed(checklist.path, checklist.listName);
 			this.host.setCollapsed(checklist.path, checklist.listName, collapsed);
+			// Hidden rows don't animate, so a flash from while it was collapsed would
+			// only play now; the next tick restores one that is still recent.
+			for (const row of Array.from(listEl.children)) row.removeClass('is-recorded');
 			show(collapsed);
 		};
 		heading.addEventListener('click', toggle);
