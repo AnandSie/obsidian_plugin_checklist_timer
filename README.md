@@ -118,7 +118,9 @@ it had timed) and the second starts — this is configurable.
 - **Filename template** — supports `{{date}}`, `{{title}}` (the checklist's full
   name, "Week Plan - Morning routine") and `{{list}}` (only the name next to its
   tag, or the note's name if it has none). Characters a filename can't hold
-  become `-`, and long list names are shortened.
+  become `-`, and long list names are shortened. With `{{list}}` but no
+  `{{title}}`, lists with the same name in different notes get the same
+  filename.
 
 ## Example output
 

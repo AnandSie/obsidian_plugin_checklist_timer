@@ -95,9 +95,10 @@ describe('checklistName', () => {
 
 describe('fileListNames', () => {
 	it('replaces characters a filename cannot hold, and a leading dot', () => {
-		assert.deepEqual(fileListNames(['Plan/review: 9:00? [draft]', '.NET upgrade']), [
+		assert.deepEqual(fileListNames(['Plan/review: 9:00? [draft]', '.NET upgrade', '. .hidden']), [
 			'Plan-review- 9-00- -draft-',
 			'NET upgrade',
+			'hidden',
 		]);
 	});
 

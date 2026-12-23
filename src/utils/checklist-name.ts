@@ -77,7 +77,7 @@ const MAX_FILE_LIST_NAME = 50;
 // would then write to one run note. Case is ignored, as macOS and Windows do.
 export function fileListNames(listNames: string[]): string[] {
 	const safe = listNames.map((name) => {
-		const allowed = name.replace(/[\\/:*?"<>|#^[\]]/g, '-').replace(/^\.+/, '');
+		const allowed = name.replace(/[\\/:*?"<>|#^[\]]/g, '-').replace(/^[.\s]+/, '');
 		return Array.from(allowed).slice(0, MAX_FILE_LIST_NAME).join('').trim();
 	});
 	return unique(safe, (name) => name.toLowerCase());

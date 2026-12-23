@@ -413,9 +413,9 @@ export class SessionManager {
 		// net that protects the times recorded so far, not support for editing a
 		// checklist during a run (see "Changing a checklist during a run" in
 		// docs/design.md). Detect that by comparing item text at each shared
-		// slot: if any differs, the list moved under us. Skip detection for this event (the cache is already re-baselined
-		// above, so the next genuine check-off is measured cleanly against the
-		// new shape). A pure tail add/remove leaves every shared slot aligned
+		// slot: if any differs, the list moved under us. Skip detection for this
+		// event (the cache is already re-baselined above, so the next
+		// genuine check-off is measured cleanly against the new shape). A pure tail add/remove leaves every shared slot aligned
 		// and falls through to the normal diff untouched. Blind spot: a block
 		// whose items all share the same text — an insertion there preserves the
 		// prefix, so the shift isn't seen. Not worth handling (identical text is

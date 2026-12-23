@@ -228,7 +228,7 @@ rather than batching everything until the end:
   alone, characters a filename can't hold become `-`, and the list name is cut
   short: a tag inside a long sentence makes the whole sentence the name, and a
   filename that is too long would lose the run note. Names that become the same
-  that way get a number, so two checklists never share a run note.
+  that way get a number, so two checklists in one note never share a run note.
 - Filename: configurable via a template (further templating, e.g. reusing the
   user's existing Templater templates, is a future idea — not v1).
 - Content format (v1): a simple bulleted list of `duration - item name`,
