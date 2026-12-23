@@ -115,4 +115,6 @@ Read before touching check-off detection (`processBlock`) or any note write
     `overwriteExistingFile` is on), and a run's step writes go one at a time
     through `pendingWrites`. The second part matters more now: overlapping
     writes could otherwise split one run over two numbered notes. `closeRun`
-    waits for them too, so stopping mid-write still closes the note.
+    waits for them too, so stopping mid-write still closes the note, and only
+    ends the run it was called for: a step written late used to end the next
+    one.

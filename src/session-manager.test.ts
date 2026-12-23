@@ -49,7 +49,7 @@ class FakeVault implements VaultAccess {
 	async create(path: string, content: string): Promise<TFile> {
 		if (this.gate) await this.gate;
 		if (this.files.has(path) || this.folders.has(path)) {
-			throw new Error(`already exists: ${path}`);
+			throw new Error('File already exists.');
 		}
 		this.files.set(path, content);
 		return { path } as unknown as TFile;
@@ -1666,6 +1666,85 @@ describe('SessionManager — overwrite existing file setting', () => {
 
 		assert.deepEqual([...vault.files.keys()], ['week plan timing.md', 'Week Plan timing 2.md']);
 		assert.ok(!notices.some((n) => n.includes('failed to write')));
+	});
+
+	it('reports a run note Obsidian cannot see, without making another for each step', async () => {
+		for (const overwriteExistingFile of [false, true]) {
+			vault = new FakeVault();
+			const created: string[] = [];
+			// Obsidian writes a note in a folder like ".timings" but doesn't index it.
+			vault.create = async (path) => {
+				if (created.includes(path)) throw new Error('File already exists.');
+				created.push(path);
+				return null as unknown as TFile;
+			};
+			const { manager, notices } = makeManager(vault, clock, {
+				filenameTemplate: '{{title}} timing',
+				overwriteExistingFile,
+			});
+
+			await runChecklist(manager, sourceFile('Week Plan.md'), ['Start', 'Two', 'Three', 'Four']);
+
+			assert.deepEqual(created, ['Week Plan timing.md']);
+			assert.equal(notices.filter((n) => n.includes('failed to write')).length, 3);
+		}
+	});
+
+	it('off: another write error is reported, even when the path says "already exists"', async () => {
+		let attempts = 0;
+		vault.create = async (path) => {
+			// Far past any real number of tries, so a retry loop ends the test.
+			if (++attempts > 50) throw new Error('gave up');
+			throw new Error(`ENAMETOOLONG: name too long, open '${path}'`);
+		};
+		const { manager, notices } = makeManager(vault, clock, { filenameTemplate: '{{title}} timing' });
+
+		await runChecklist(manager, sourceFile('Check it already exists.md'), ['Start', 'Two']);
+
+		assert.equal(attempts, 1);
+		assert.ok(notices.some((n) => n.includes('failed to write') && n.includes('ENAMETOOLONG')));
+	});
+
+	// Both start with checklist A's step "A2" still being written to its run note.
+	// Then each of `marksB` is checked in turn, 2 seconds apart, before that write ends.
+	async function whileWritingA2(marksA: string, marksB: string[]) {
+		const { manager } = makeManager(vault, clock, { resetOnCompletion: false });
+		const file = sourceFile('Week Plan.md');
+		const list = (name: string, marks: string) =>
+			`#timed ${name}\n` + [...marks].map((m, i) => `- [${m}] ${name}${i + 1}\n`).join('');
+		const note = (a: string, b: string) =>
+			manager.handleFileContent(file, `${list('A', a)}\n${list('B', b)}`);
+		await note(marksA.replace(/x/g, ' '), '   ');
+		await note(marksA.replace(/x/g, ' ').replace(' ', 'x'), '   ');
+		let release = () => {};
+		vault.gate = new Promise((resolve) => (release = resolve));
+		clock.advance(1_000);
+		const pending = [note(marksA, '   ')];
+		for (const marks of marksB) {
+			// Lets everything but the held-up write finish, as between two real clicks.
+			await new Promise((resolve) => setImmediate(resolve));
+			clock.advance(2_000);
+			pending.push(note(marksA, marks));
+		}
+		await new Promise((resolve) => setImmediate(resolve));
+		release();
+		await Promise.all(pending);
+		return { manager, note };
+	}
+
+	it('auto-switch: a step of the new run counts while the old run is still being written', async () => {
+		await whileWritingA2('xx ', ['x  ', 'xx ']);
+
+		assert.match(vault.findContent('- A timing') ?? '', /^status: stopped$/m);
+		assert.match(vault.findContent('- B timing') ?? '', /## In order\n\n- 00:00:02 - B2\n$/);
+	});
+
+	it('a run whose last step is still being written does not end the next run', async () => {
+		const { manager, note } = await whileWritingA2('xx', ['x  ']);
+
+		assert.equal(manager.getActiveTask()?.name, 'B2');
+		await note('xx', 'xx ');
+		assert.match(vault.findContent('- B timing') ?? '', /^status: running$/m);
 	});
 
 	it('off: a step checked while the run note is still being created goes into that same note', async () => {

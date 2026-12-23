@@ -122,8 +122,8 @@ it had timed) and the second starts — this is configurable.
   `{{title}}`, lists with the same name in different notes get the same
   filename. If the name is taken, for example by an earlier run the same day,
   the new note gets a number: `… timing 2`.
-- **Overwrite existing file** — replace the note that has the name instead of
-  numbering the new one, so only the last run is kept (default off).
+- **Overwrite existing file** — replace whatever note has the name, even one you
+  wrote yourself, instead of numbering the new one (default off).
 
 ## Example output
 

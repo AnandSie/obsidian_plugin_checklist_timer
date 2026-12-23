@@ -229,11 +229,12 @@ rather than batching everything until the end:
   short: a tag inside a long sentence makes the whole sentence the name, and a
   filename that is too long would lose the run note. Names that become the same
   that way get a number, so two checklists in one note never share a run note
-  (unless the filename template leaves the name out).
+  (if the filename template leaves the name out, the numbering below keeps them
+  apart).
 - Filename: configurable via a template (further templating, e.g. reusing the
   user's existing Templater templates, is a future idea — not v1).
-- Name already taken (the default template gives every run of a note on one day
-  the same name): the new run note gets the next free number, `… timing 2`.
+- Name already taken (the default template gives every run of a checklist on one
+  day the same name): the new run note gets the next free number, `… timing 2`.
   Failing would lose the run's times, and asking would interrupt the run. The
   free name is picked when the note is created, not when the run starts. With
   `overwriteExistingFile` on, the existing note is replaced instead, whichever

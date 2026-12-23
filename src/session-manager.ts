@@ -95,6 +95,9 @@ interface ActiveSession {
 	// null until the first item is timed — the output note is created lazily
 	// so a session with zero timed items leaves no stray file behind.
 	outputFile: TFile | null;
+	// The run note was created somewhere Obsidian doesn't look (a folder like
+	// ".timings"), so nothing more can be written to it.
+	noteHidden: boolean;
 	// Every step checked off so far, in check-off order. Kept in memory
 	// because the summary (slowest-first list, totals) is computed from it
 	// after each step and again at finish. If Obsidian crashes, this copy is
@@ -151,6 +154,10 @@ export interface ActiveRun {
 	currentStartTime: number;
 	pausedAt: number | null;
 }
+
+// How Obsidian and the file system refuse a name that's in use. Anchored, since
+// error messages can also hold the path.
+const NAME_TAKEN = /^(Error: )?(File already exists|EEXIST)/;
 
 // Whether this many steps getting checked at once is the last reset being undone
 // in the editor (Cmd+Z), not check-offs: read as those, it would start a run and
@@ -526,6 +533,7 @@ export class SessionManager {
 		const isSameBlock = this.isRunOn(file, block.startLine);
 
 		if (index === startIndex) {
+			let stopping: Promise<FinishedRun | null> = Promise.resolve(null);
 			if (session) {
 				if (isSameBlock) {
 					this.notify(
@@ -539,11 +547,7 @@ export class SessionManager {
 						`Checklist timer: starting a new checklist — stopping "${session.title}" first.`,
 						this.resultFileOptions(session),
 					);
-					// suppressAutoOpen: the user is mid-check-off on a *new*
-					// checklist, not asking to see the old one's results — see
-					// announceFinish's doc comment on this parameter.
-					const stopped = await this.closeRun('stopped');
-					if (stopped) this.announceFinish(stopped, { suppressAutoOpen: true });
+					stopping = this.closeRun('stopped');
 				} else {
 					this.notify(
 						`Checklist timer: "${session.title}" is already being timed — this checklist won't be tracked. Turn on auto-switch in settings to switch automatically instead.`,
@@ -552,13 +556,20 @@ export class SessionManager {
 					return null;
 				}
 			}
-			this.startSession(file, checklist, startIndex);
+			// Started before the old run is written, so that the new one's next
+			// steps count meanwhile.
+			const started = this.startSession(file, checklist, startIndex, stopping);
+			const stopped = await stopping;
+			// suppressAutoOpen: the user is mid-check-off on a *new*
+			// checklist, not asking to see the old one's results — see
+			// announceFinish's doc comment on this parameter.
+			if (stopped) this.announceFinish(stopped, { suppressAutoOpen: true });
 			// The start item can also be the block's last item (e.g. a
 			// single-item checklist) — without this, the session would start
 			// but nothing would ever trigger its finish, since the "last item
 			// checked" check below only runs for indices *after* startIndex.
 			if (startIndex === block.items.length - 1) {
-				return this.closeRun('completed');
+				return this.closeRun('completed', started);
 			}
 			return null;
 		}
@@ -593,7 +604,7 @@ export class SessionManager {
 		}
 
 		if (index === block.items.length - 1) {
-			return this.closeRun('completed');
+			return this.closeRun('completed', session);
 		}
 		return null;
 	}
@@ -713,10 +724,17 @@ export class SessionManager {
 		return true;
 	}
 
-	private startSession(file: TFile, { block, listName, fileListName, tagLine }: NamedChecklist, startIndex: number) {
+	// `previousRun` settles once the run this one replaces is written. Waiting
+	// for it keeps the two from picking or replacing the same run note.
+	private startSession(
+		file: TFile,
+		{ block, listName, fileListName, tagLine }: NamedChecklist,
+		startIndex: number,
+		previousRun: Promise<unknown>,
+	): ActiveSession {
 		const title = checklistName(file.basename, listName);
 		const startedAt = this.now();
-		this.activeSession = {
+		const session: ActiveSession = {
 			file,
 			blockStartLine: block.startLine,
 			startTime: startedAt,
@@ -728,15 +746,18 @@ export class SessionManager {
 			renameNotified: false,
 			outputPath: this.resolveOutputPath(file.basename, fileListName),
 			outputFile: null,
-			pendingWrites: Promise.resolve(),
+			noteHidden: false,
+			pendingWrites: previousRun,
 			results: [],
 			items: block.items,
 			startIndex,
 			pausedAt: null,
 			pausedMs: 0,
 		};
+		this.activeSession = session;
 		this.notify(`▶️ "${title}" started`, { routine: true });
 		this.onStatusChange();
+		return session;
 	}
 
 	private normalizedFolder(): string {
@@ -756,15 +777,19 @@ export class SessionManager {
 	// lose the run's times. Creating it can be refused although the lookup finds
 	// nothing: the lookup is case-sensitive, most macOS and Windows disks aren't.
 	private async createRunNote(session: ActiveSession, content: string): Promise<TFile> {
-		for (let n = 1; ; n++) {
+		for (let n = 1; !session.noteHidden; n++) {
 			const path = n === 1 ? session.outputPath : session.outputPath.replace(/\.md$/, ` ${n}.md`);
-			if (this.vault.getAbstractFileByPath(path)) continue;
+			const numbering = !this.settings.overwriteExistingFile;
+			if (numbering && this.vault.getAbstractFileByPath(path)) continue;
 			try {
-				return await this.vault.create(path, content);
+				const file = await this.vault.create(path, content);
+				if (file) return file;
+				session.noteHidden = true;
 			} catch (err) {
-				if (!/already exists/i.test(String(err))) throw err;
+				if (!numbering || !NAME_TAKEN.test(String(err))) throw err;
 			}
 		}
+		throw new Error("Obsidian can't see the new note; does its folder's name start with a dot?");
 	}
 
 	// Vault-relative path (no extension) for the `source` property's [[wikilink]] back to
@@ -845,9 +870,7 @@ export class SessionManager {
 					await this.writeNoteContent(existing, () => firstWrite, { skipRead: true });
 					session.outputFile = existing;
 				} else {
-					session.outputFile = this.settings.overwriteExistingFile
-						? await this.vault.create(session.outputPath, firstWrite)
-						: await this.createRunNote(session, firstWrite);
+					session.outputFile = await this.createRunNote(session, firstWrite);
 				}
 			} else {
 				await this.writeNoteContent(session.outputFile, (current) =>
@@ -867,9 +890,13 @@ export class SessionManager {
 	// Ends the run in progress and writes its final totals to the run note.
 	// Says nothing yet: the caller announces it with announceFinish, after a
 	// reset if there is one.
-	private async closeRun(reason: 'completed' | 'stopped'): Promise<FinishedRun | null> {
-		const session = this.activeSession;
-		if (!session) return null;
+	// Does nothing if `session` ended in the meantime, so that a step written
+	// late can't end the run after it.
+	private async closeRun(
+		reason: 'completed' | 'stopped',
+		session = this.activeSession,
+	): Promise<FinishedRun | null> {
+		if (!session || session !== this.activeSession) return null;
 		this.activeSession = null;
 		this.onStatusChange();
 
