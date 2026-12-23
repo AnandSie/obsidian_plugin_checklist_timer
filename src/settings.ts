@@ -97,7 +97,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Reset checklist when finished',
-				desc: 'When a timed checklist is completed (its last item checked), automatically uncheck every item so it’s ready to run again next time — handy for recurring processes like a weekly review. Does not apply when a session is stopped early.',
+				desc: 'Automatically uncheck every item once a checklist is finished, so it’s ready to use again — handy for recurring processes like a weekly review. A checklist is finished when every item is checked, or when a timed run reaches its last item. Stopping a run early doesn’t reset it.',
 				control: {
 					type: 'toggle',
 					key: 'resetOnCompletion',
@@ -341,7 +341,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName('Reset checklist when finished')
 			.setDesc(
-				'When a timed checklist is completed (its last item checked), automatically uncheck every item so it’s ready to run again next time — handy for recurring processes like a weekly review. Does not apply when a session is stopped early.',
+				'Automatically uncheck every item once a checklist is finished, so it’s ready to use again — handy for recurring processes like a weekly review. A checklist is finished when every item is checked, or when a timed run reaches its last item. Stopping a run early doesn’t reset it.',
 			)
 			.addToggle((toggle) =>
 				toggle

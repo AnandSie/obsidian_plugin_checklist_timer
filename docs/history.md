@@ -18,6 +18,16 @@ Read before touching check-off detection (`processBlock`) or any note write
 
 ## Fixed
 
+- **Cmd+Z after a finished run started a new run.** Undoing the automatic reset
+  in the editor checks every step in one event, which read as check-offs: a run
+  started and finished on the spot, and the list was reset again, so the undo
+  never stuck. Fix: several steps checked at once right after a reset are taken
+  as the new baseline, not as check-offs. A reset that only removed one check
+  mark can't be told apart from a tick and still counts as one.
+- **The first tick in a note after a restart was missed.** The first change seen
+  in a note became its baseline, tick included. Fix: a note's state is recorded
+  when it opens.
+
 - **A tick right after a run reset its checklist was missed.** The reset wrote
   the unchecked list, but `blockStateCache` still held "all checked" until the
   write's own editor or vault event came back. A tick in between (easy from the

@@ -60,6 +60,14 @@ export default class ChecklistTimerPlugin extends Plugin {
 				const sidebarVisible = this.sidebarViews().some((view) => view.isVisible());
 				if (!shouldShowNotice(options?.routine ?? false, this.settings.stepNotices, sidebarVisible)) return;
 				const notice = new Notice(message, options?.durationMs);
+				const undo = options?.undo;
+				if (undo) {
+					const button = notice.noticeEl.createEl('button', {
+						cls: 'checklist-timer-notice-undo',
+						text: 'Undo',
+					});
+					button.addEventListener('click', () => void undo());
+				}
 				const file = options?.outputFile;
 				if (!file) return;
 				// noticeEl (not the 1.8.7+ messageEl) so click-to-open still works
@@ -125,6 +133,14 @@ export default class ChecklistTimerPlugin extends Plugin {
 			},
 		});
 
+		this.addCommand({
+			id: 'reset-active-checklist',
+			name: 'Reset active checklist',
+			callback: () => {
+				void this.sessionManager.resetActiveChecklist();
+			},
+		});
+
 		this.addSettingTab(new ChecklistTimerSettingTab(this.app, this));
 
 		// Reading view only (see docs/design.md/the bar chart brief) — this
@@ -159,6 +175,21 @@ export default class ChecklistTimerPlugin extends Plugin {
 			this.renderDurationBars(el);
 		});
 
+		// Records what's already checked when a note opens, so the first tick in
+		// it is seen as a check-off. Without this the first change itself becomes
+		// the baseline, and a checklist with one step left never resets.
+		this.registerEvent(
+			this.app.workspace.on('file-open', (file) => {
+				if (file) void this.recordBaseline(file);
+			}),
+		);
+		this.app.workspace.onLayoutReady(() => {
+			// Notes already open when the plugin loads fire no file-open.
+			for (const leaf of this.app.workspace.getLeavesOfType('markdown')) {
+				if (leaf.view instanceof MarkdownView && leaf.view.file) void this.recordBaseline(leaf.view.file);
+			}
+		});
+
 		this.registerEvent(
 			this.app.workspace.on('editor-change', (editor, info) => {
 				const file = this.resolveFile(info);
@@ -186,6 +217,11 @@ export default class ChecklistTimerPlugin extends Plugin {
 
 	onunload() {
 		this.stopActiveTaskTicker();
+	}
+
+	private async recordBaseline(file: TFile) {
+		if (file.extension !== 'md') return;
+		this.sessionManager.seedBlockState(file, await this.app.vault.cachedRead(file));
 	}
 
 	// Opens the checklist sidebar in the right sidebar, or shows it if it's

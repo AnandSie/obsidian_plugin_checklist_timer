@@ -2,6 +2,11 @@
 	cursor: pointer;
 }
 
+.checklist-timer-notice-undo {
+	display: block;
+	margin-top: var(--size-4-2);
+}
+
 .checklist-timer-bar-track {
 	display: block;
 	width: 400px;
@@ -211,6 +216,11 @@
 
 .checklist-timer-list + .checklist-timer-list {
 	margin-top: var(--size-4-3);
+}
+
+.checklist-timer-list-actions {
+	display: flex;
+	justify-content: flex-end;
 }
 
 .checklist-timer-step {

@@ -13,7 +13,7 @@ import {
 } from 'obsidian';
 import type { SessionManager } from './session-manager';
 import type { ChecklistTimerSettings } from './settings-schema';
-import { buildSidebar, SidebarGroup, SidebarNote, SidebarStep } from './utils/sidebar-model';
+import { buildSidebar, SidebarChecklist, SidebarGroup, SidebarNote, SidebarStep } from './utils/sidebar-model';
 
 // The checklist sidebar: every checklist in the vault, grouped by note, with
 // the run's step times next to its steps. See
@@ -246,10 +246,10 @@ export class ChecklistSidebarView extends ItemView {
 		setIcon(top.createSpan({ cls: 'checklist-timer-run-icon' }), paused ? 'pause' : 'timer');
 		top.createSpan({ cls: 'checklist-timer-run-title', text: paused ? `${title} · paused` : title });
 		const buttons = top.createDiv({ cls: 'checklist-timer-run-buttons' });
-		this.headerButton(buttons, paused ? 'play' : 'pause', paused ? 'Resume timer' : 'Pause timer', () =>
+		this.iconButton(buttons, paused ? 'play' : 'pause', paused ? 'Resume timer' : 'Pause timer', () =>
 			this.host.sessionManager.togglePause(),
 		);
-		this.headerButton(buttons, 'square', 'Stop timer', () => {
+		this.iconButton(buttons, 'square', 'Stop timer', () => {
 			void this.host.sessionManager.stopActiveSession();
 		});
 
@@ -269,7 +269,7 @@ export class ChecklistSidebarView extends ItemView {
 	// The running time in the run card, updated by the tick.
 	private headerTimeEl: HTMLElement | null = null;
 
-	private headerButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
+	private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
 		const button = parent.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': label } });
 		setIcon(button, icon);
 		button.addEventListener('click', onClick);
@@ -296,7 +296,18 @@ export class ChecklistSidebarView extends ItemView {
 			for (const step of checklist.steps) {
 				await this.renderStep(listEl, group.path, step, child);
 			}
+			if (checklist.steps.some((step) => step.checked)) {
+				this.renderReset(listEl, group.path, checklist);
+			}
 		}
+	}
+
+	private renderReset(listEl: HTMLElement, path: string, checklist: SidebarChecklist): void {
+		const run = this.host.sessionManager.getActiveRun();
+		const running = run?.filePath === path && run.blockStartLine === checklist.startLine;
+		const label = running ? 'Stop timer and reset checklist' : 'Reset checklist';
+		const actions = listEl.createDiv({ cls: 'checklist-timer-list-actions' });
+		this.iconButton(actions, 'rotate-ccw', label, () => void this.reset(path, checklist));
 	}
 
 	private async renderStep(
@@ -384,6 +395,15 @@ export class ChecklistSidebarView extends ItemView {
 			new Notice('Checklist timer: that step changed in the note; the sidebar is updated.');
 			await this.refresh();
 		}
+	}
+
+	private async reset(path: string, checklist: SidebarChecklist): Promise<void> {
+		const file = this.app.vault.getAbstractFileByPath(path);
+		if (!(file instanceof TFile)) return;
+		const texts = checklist.steps.map((step) => step.text);
+		const done = await this.host.sessionManager.resetChecklist(file, checklist.startLine, texts);
+		if (!done) new Notice('Checklist timer: that checklist changed in the note; the sidebar is updated.');
+		await this.refresh();
 	}
 
 	private onTextClick(evt: MouseEvent, path: string, line: number): void {

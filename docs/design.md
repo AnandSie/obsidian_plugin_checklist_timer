@@ -102,14 +102,32 @@ mechanism should feel familiar rather than inventing something new.
   (`showActiveTaskTimer`) freezes its elapsed readout, swaps ⏱ for ⏸ (and the
   action icon ⏸ for ▶), and stops its per-second ticker while paused (restarted
   on resume), reading the `pausedAt` field on `getActiveTask()`'s `ActiveTask`.
-- When a session ends by reaching the **last item** (not a manual stop), every
-  item in the block is automatically unchecked again — a `resetOnCompletion`
-  setting, **default on** — so a recurring checklist (e.g. a weekly review
-  template) is immediately ready to run again next time without manual cleanup.
-  This includes any pre-start items, so the checklist reads as fully blank. A
-  manual stop deliberately does _not_ trigger this, since stopping early means
-  the run was left incomplete on purpose — blanking it out would destroy real
-  progress rather than reset a finished cycle.
+- A finished checklist is **reset**: every step is unchecked again, pre-start
+  steps included, so a recurring checklist is ready to use again (setting,
+  **on** by default). One rule covers timed and untimed checklists: it is
+  finished when a check-off leaves every step checked, or when a timed run
+  reaches its last step. So a timed checklist whose run was lost (Obsidian
+  restarted, or the run was stopped) resets too once its remaining steps are
+  checked. Considered and rejected: resetting only timed checklists (a finished
+  list then vanishes from the sidebar and has to be reset in its note), and a
+  schedule per checklist (much machinery to save one click). The cost is that a
+  one-off list, such as groceries, comes back blank when it's finished; its
+  notice offers **Undo**.
+- Only a check-off triggers that reset. A checklist that is already fully
+  checked when Obsidian opens stays as it is, and so does one whose check marks
+  come back through undo.
+- A manual **stop** never unchecks anything: stopping early leaves the run
+  incomplete on purpose, and blanking the list would destroy real progress.
+- A **reset by hand** works on one checklist, finished or not: with the button
+  in the checklist sidebar, or, for the checklist being timed, with a command
+  that works without its note being open. During a run it is "stop, then
+  uncheck": the run ends exactly as with Stop, times kept, so there is no third
+  way to end a run. No confirmation, but an **Undo** button in the notice for a
+  few seconds. Undo brings back the check marks, not the run, and refuses when
+  the checklist was used or edited since. There is no command for a whole note:
+  the Checklist Reset plugin has one, and the sidebar covers the rest.
+- A run also completes when every step is checked though the last one was
+  already checked before the run started; it would otherwise never end.
 - Because the start item is unambiguous (tagged, or first-by-default), there's
   no "checked an item without starting" edge case to handle in v1.
 - Nested/indented checklist items (parent items that would need their own
@@ -188,8 +206,8 @@ rather than batching everything until the end:
   Dataview can query runs without DataviewJS: `start`, `end`, `status`,
   `source`, `total`, `total_minutes`, `longest`, `longest_minutes`,
   `longest_item`. `status` is `running` from creation, then becomes `completed`
-  (last step checked off) or `stopped` (manual stop, or auto-switch to another
-  checklist); an abandoned run stays `running`. `source` is a quoted
+  (last step checked off) or `stopped` (manual stop, a reset, or auto-switch to
+  another checklist); an abandoned run stays `running`. `source` is a quoted
   `[[wikilink]]` to the checklist note, replacing the old `Source:` line in the
   body. `*_minutes` are plain numbers of minutes rounded to 0.1 (whole minutes
   write as `18`), so DQL can do arithmetic without DataviewJS. `longest_item` is
@@ -335,7 +353,8 @@ on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   the editor, so starting, timing and finishing a run work the same wherever the
   tick happens. No Start button. A tick on a step whose line changed since the
   sidebar drew it is refused (with a notice) rather than ticking the wrong step.
-- Untimed checklists only get the tick: no timing, run note or reset.
+- Untimed checklists get the tick and the reset, but no timing or run note.
+- A checklist with at least one checked step has a reset button.
 - Times show only for the run in progress: recorded time for steps checked off,
   a running time for the current one. They vanish when the run ends; the run
   note (opened automatically) is where the result lives. Pause, resume and stop
@@ -345,8 +364,8 @@ on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   independent of the status bar's format setting, which can hide seconds.
 - A checklist whose steps are all checked drops out of the sidebar unless **Show
   completed checklists** is on (default off, as in the Checklist plugin); the
-  checklist holding the run in progress never does. Timed checklists with reset
-  on completion are unchecked at the end, so this mostly affects untimed ones.
+  checklist holding the run in progress never does. With the automatic reset on,
+  finished checklists are blank again, so this mostly matters with it off.
 - Notices: Obsidian shows them top-right, where the sidebar sits, and has no API
   to move them (a CSS override would move every plugin's notices). So the
   routine ones (run started, a step's time, paused, resumed) follow a **Step
