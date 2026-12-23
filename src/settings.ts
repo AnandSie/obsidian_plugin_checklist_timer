@@ -88,7 +88,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Filename template',
-				desc: 'Supports {{date}} and {{title}} placeholders.',
+				desc: 'Supports {{date}}, {{title}} (the checklist\'s full name) and {{list}} (only the name next to its tag).',
 				control: {
 					type: 'text',
 					key: 'filenameTemplate',
@@ -326,7 +326,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName('Filename template')
-			.setDesc('Supports {{date}} and {{title}} placeholders.')
+			.setDesc('Supports {{date}}, {{title}} (the checklist\'s full name) and {{list}} (only the name next to its tag).')
 			.addText((text) =>
 				text
 					.setPlaceholder('{{date}} {{title}} timing')

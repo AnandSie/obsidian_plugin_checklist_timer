@@ -116,17 +116,39 @@ describe('renderFilename', () => {
 	it('substitutes {{date}} and {{title}}', () => {
 		const today = new Date().toISOString().slice(0, 10);
 		assert.equal(
-			renderFilename('{{date}} {{title}} timing', 'Week Plan'),
+			renderFilename('{{date}} {{title}} timing', 'Week Plan', ''),
 			`${today} Week Plan timing`,
 		);
 	});
 
 	it('substitutes repeated placeholders', () => {
-		assert.equal(renderFilename('{{title}}/{{title}}', 'X'), 'X/X');
+		assert.equal(renderFilename('{{title}}/{{title}}', 'X', ''), 'X/X');
+	});
+
+	it('puts the full name in {{title}} and only the list name in {{list}}', () => {
+		assert.equal(renderFilename('{{title}}', 'Week Plan', 'Morning'), 'Week Plan - Morning');
+		assert.equal(renderFilename('{{list}}', 'Week Plan', 'Morning'), 'Morning');
+	});
+
+	it('uses the note name for {{list}} when there is no list name', () => {
+		assert.equal(renderFilename('{{list}}', 'Week Plan', ''), 'Week Plan');
+	});
+
+	it('replaces characters a filename cannot hold', () => {
+		assert.equal(renderFilename('{{list}}', 'N', 'Plan/review: 9:00? [draft]'), 'Plan-review- 9-00- -draft-');
+	});
+
+	it('keeps $ patterns in a name literal', () => {
+		assert.equal(renderFilename('{{title}}', 'N', "Save $& and $'"), "N - Save $& and $'");
+	});
+
+	it('shortens a list name that is a whole sentence', () => {
+		const filename = renderFilename('{{date}} {{title}} timing', 'Week Plan', '🌅'.repeat(300));
+		assert.ok(Buffer.byteLength(`${filename}.md`) <= 255);
 	});
 
 	it('leaves a template with no placeholders untouched', () => {
-		assert.equal(renderFilename('fixed-name', 'X'), 'fixed-name');
+		assert.equal(renderFilename('fixed-name', 'X', ''), 'fixed-name');
 	});
 });
 

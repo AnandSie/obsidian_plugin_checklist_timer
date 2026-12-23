@@ -7,6 +7,7 @@ import {
 	toggleStep,
 	uncheckBlock,
 } from './utils/checklist';
+import { checklistName, findNamedChecklists, NamedChecklist, parseListName } from './utils/checklist-name';
 import { formatDuration, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
 import { OUTPUT_NOTE_MARKER } from './utils/duration-bars';
 import { appendStepLine, applySummary, buildSummary, TimedResult } from './utils/summary';
@@ -35,7 +36,14 @@ interface ActiveSession {
 	// later, on the *first timed* item.
 	startTime: number;
 	lastEventTime: number;
+	// The checklist's name and its list name when the run started. A rename
+	// during the run doesn't change them: the run note already carries them.
 	title: string;
+	listName: string;
+	// The name written next to the tag as last seen, and whether the current
+	// rename was already warned about; see warnIfRenamed.
+	writtenName: string;
+	renameNotified: boolean;
 	outputPath: string;
 	// null until the first item is timed — the output note is created lazily
 	// so a session with zero timed items leaves no stray file behind.
@@ -250,10 +258,29 @@ export class SessionManager {
 	}
 
 	async handleFileContent(file: TFile, content: string) {
-		const blocks = findTimedBlocks(content, this.settings.timedTag);
-		for (const block of blocks) {
-			await this.processBlock(file, block);
+		const { checklistTag, timedTag } = this.settings;
+		for (const checklist of findNamedChecklists(content, checklistTag, timedTag)) {
+			if (!checklist.timed) continue;
+			this.warnIfRenamed(file, checklist);
+			await this.processBlock(file, checklist);
 		}
+	}
+
+	// Compares the text next to the tag rather than the list name: adding a
+	// second checklist turns an unnamed one into "List 1", which isn't a rename.
+	// Warns once until the next check-off, not on every keystroke.
+	private warnIfRenamed(file: TFile, { block, tagLine }: NamedChecklist) {
+		const session = this.activeSession;
+		if (!session || session.filePath !== file.path || session.blockStartLine !== block.startLine) return;
+		const writtenName = parseListName(tagLine);
+		if (writtenName === session.writtenName) return;
+		session.writtenName = writtenName;
+		if (session.renameNotified) return;
+		session.renameNotified = true;
+		this.notify(
+			`Checklist timer: you renamed "${session.title}" while it's being timed. This run keeps the old name.`,
+			this.resultFileOptions(session),
+		);
 	}
 
 	// Records a baseline for every timed block that has none yet, without
@@ -273,7 +300,8 @@ export class SessionManager {
 		return `${file.path}#${block.startLine}`;
 	}
 
-	private async processBlock(file: TFile, block: ChecklistBlock) {
+	private async processBlock(file: TFile, checklist: NamedChecklist) {
+		const { block } = checklist;
 		const key = this.blockKey(file, block);
 		const currentState = block.items.map((item) => ({
 			checked: item.checked,
@@ -291,7 +319,10 @@ export class SessionManager {
 		// list is stable. An item inserted, deleted, or renamed anywhere but the
 		// tail shifts every slot below it, and the positional diff then misreads
 		// the shift as a check-off — appending a phantom line to the output note
-		// and resetting the in-progress item's clock. Detect that by comparing
+		// and resetting the in-progress item's clock. What follows is a safety
+		// net that protects the times recorded so far, not support for editing a
+		// checklist during a run (see "Changing a checklist during a run" in
+		// docs/design.md). Detect that by comparing
 		// item text at each shared slot: if any differs, the list moved under
 		// us. Skip detection for this event (the cache is already re-baselined
 		// above, so the next genuine check-off is measured cleanly against the
@@ -327,7 +358,7 @@ export class SessionManager {
 				if (!this.blockShiftNotified.has(key)) {
 					this.blockShiftNotified.add(key);
 					this.notify(
-						`Checklist timer: "${session.title}" — the checklist changed while timing; that edit wasn't recorded, timing continues.`,
+						`Checklist timer: you changed "${session.title}" while it's being timed. The timer keeps going, but it can't follow changes. Better to edit the list after the run.`,
 						this.resultFileOptions(session),
 					);
 				}
@@ -349,16 +380,17 @@ export class SessionManager {
 
 		const startIndex = resolveStartIndex(block, this.settings.startTag);
 		for (const index of newlyChecked) {
-			await this.handleItemChecked(file, block, index, startIndex);
+			await this.handleItemChecked(file, checklist, index, startIndex);
 		}
 	}
 
 	private async handleItemChecked(
 		file: TFile,
-		block: ChecklistBlock,
+		checklist: NamedChecklist,
 		index: number,
 		startIndex: number,
 	) {
+		const { block } = checklist;
 		if (index < startIndex) return;
 
 		const session = this.activeSession;
@@ -393,7 +425,7 @@ export class SessionManager {
 					return;
 				}
 			}
-			this.startSession(file, block, startIndex);
+			this.startSession(file, checklist, startIndex);
 			// The start item can also be the block's last item (e.g. a
 			// single-item checklist) — without this, the session would start
 			// but nothing would ever trigger its finish, since the "last item
@@ -425,6 +457,7 @@ export class SessionManager {
 		session.lastEventTime = this.now();
 		session.results.push({ index, text: item.text, durationMs: duration });
 		session.items = block.items;
+		session.renameNotified = false;
 		this.onStatusChange();
 
 		const wrote = await this.appendItem(session, item.text, duration);
@@ -482,8 +515,8 @@ export class SessionManager {
 		await this.finishSession('stopped');
 	}
 
-	private startSession(file: TFile, block: ChecklistBlock, startIndex: number) {
-		const title = file.basename;
+	private startSession(file: TFile, { block, listName, tagLine }: NamedChecklist, startIndex: number) {
+		const title = checklistName(file.basename, listName);
 		const startedAt = this.now();
 		this.activeSession = {
 			filePath: file.path,
@@ -491,7 +524,10 @@ export class SessionManager {
 			startTime: startedAt,
 			lastEventTime: startedAt,
 			title,
-			outputPath: this.resolveOutputPath(title),
+			listName,
+			writtenName: parseListName(tagLine),
+			renameNotified: false,
+			outputPath: this.resolveOutputPath(file.basename, listName),
 			outputFile: null,
 			results: [],
 			items: block.items,
@@ -508,8 +544,8 @@ export class SessionManager {
 		return folder ? this.normalizePath(folder) : '';
 	}
 
-	private resolveOutputPath(title: string): string {
-		const filename = renderFilename(this.settings.filenameTemplate, title);
+	private resolveOutputPath(noteName: string, listName: string): string {
+		const filename = renderFilename(this.settings.filenameTemplate, noteName, listName);
 		const folder = this.normalizedFolder();
 		const rawPath = folder ? `${folder}/${filename}.md` : `${filename}.md`;
 		return this.normalizePath(rawPath);
@@ -563,11 +599,13 @@ export class SessionManager {
 				// "running" rather than missing fields. `end` and `status` stay empty/running
 				// until finishSession. The summary keys are empty here and filled by the first
 				// step's write (when updateSummaryEachStep is on). `source` is a quoted wikilink
-				// so Dataview can link it.
+				// so Dataview can link it; `list_name` tells apart checklists that
+				// share a note.
 				const source = yamlQuoted(`[[${this.sourceLinkTarget(session)}]]`);
+				const listName = session.listName ? yamlQuoted(session.listName) : '';
 				const frontmatter =
 					`---\nstart: ${formatTimestamp(session.startTime)}\nend: \nstatus: running\n` +
-					`source: ${source}\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n`;
+					`source: ${source}\nlist_name: ${listName}\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n`;
 				const header = `${frontmatter}# ${session.title} timing\n\n${barChartHint}${OUTPUT_NOTE_MARKER}\n\n`;
 				// The first write also carries the summary, when enabled, so a run that
 				// stops after one step already has its totals.

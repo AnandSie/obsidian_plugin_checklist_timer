@@ -1,3 +1,5 @@
+import { FoundChecklist, findChecklists } from './checklist';
+
 // What a checklist is called: its note's name, followed by its list name if
 // it has one (see GLOSSARY.md).
 
@@ -60,4 +62,17 @@ export function resolveListNames(tagLines: string[]): string[] {
 
 export function checklistName(noteName: string, listName: string): string {
 	return listName ? `${noteName} - ${listName}` : noteName;
+}
+
+export interface NamedChecklist extends FoundChecklist {
+	// Unique within the note; empty for an unnamed checklist alone in its note.
+	listName: string;
+}
+
+// Every checklist in a note with its list name. The sidebar and the run both
+// name checklists through this, so "List 2" is the same one in both.
+export function findNamedChecklists(content: string, checklistTag: string, timedTag: string): NamedChecklist[] {
+	const found = findChecklists(content, checklistTag, timedTag);
+	const names = resolveListNames(found.map((checklist) => checklist.tagLine));
+	return found.map((checklist, index) => ({ ...checklist, listName: names[index] ?? '' }));
 }

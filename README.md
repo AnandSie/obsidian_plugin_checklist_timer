@@ -44,6 +44,10 @@ sits above the step list so the bottleneck is easy to spot. It is kept up to
 date after every step (see "Update summary after each step" under Settings), so
 an abandoned checklist has it too.
 
+Change a checklist between runs, not during one. If you do change it while it's
+being timed, the timer keeps going and warns you, but it can't follow the
+changes.
+
 If you need to step away mid-run, pause the timer: click the timer in the status
 bar (`⏱ Step: 00:04:12 – ⏸`), or run the "Pause active timer" command. Time
 spent paused isn't counted against the current step. Click again
@@ -62,7 +66,7 @@ inline queries (`` `= this.file.name` ``) show their result.
 - A checklist goes by its note's name. Write a name next to the tag to add it:
   `#Timed Morning routine` in the note "Week Plan" shows as "Week Plan - Morning
   routine". Unnamed checklists that share a note are numbered: "Week Plan - List
-  2".
+  2". Notices and run notes use the same name.
 - Click a checklist's title to collapse it, and again to open it. Collapsed
   checklists stay collapsed when you restart Obsidian. Renaming a checklist
   opens it again, and so does adding a second checklist next to an unnamed one;
@@ -100,7 +104,10 @@ it had timed) and the second starts — this is configurable.
   list up to date after every step, so an abandoned run still has them (default
   on). Turn it off to fill them in only when the run ends.
 - **Output folder** — where timing notes are saved (default: vault root).
-- **Filename template** — supports `{{date}}` and `{{title}}` placeholders.
+- **Filename template** — supports `{{date}}`, `{{title}}` (the checklist's full
+  name, "Week Plan - Morning routine") and `{{list}}` (only the name next to its
+  tag, or the note's name if it has none). Characters a filename can't hold
+  become `-`, and long list names are shortened.
 
 ## Example output
 
@@ -130,14 +137,15 @@ title pointing at Reading view; it's left out here.
 Each run note has frontmatter properties that Dataview can query directly, with
 no DataviewJS needed:
 
-| Property                           | Meaning                                                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `start`, `end`                     | When the run started, and when its last step was checked off (UTC)                                                   |
-| `status`                           | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, or another checklist was started) |
-| `source`                           | Link to the checklist note that was timed                                                                            |
-| `total`, `longest`                 | Total run time, and the slowest step's time, as `HH:MM:SS`                                                           |
-| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries                       |
-| `longest_item`                     | Text of the slowest step (on a tie, the one checked off first)                                                       |
+| Property                           | Meaning                                                                                                                                     |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`, `end`                     | When the run started, and when its last step was checked off (UTC)                                                                          |
+| `status`                           | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, or another checklist was started)                        |
+| `source`                           | Link to the checklist note that was timed                                                                                                   |
+| `list_name`                        | The name next to the checklist's tag, or "List 2" for an unnamed one that shares its note; empty for an unnamed checklist alone in its note |
+| `total`, `longest`                 | Total run time, and the slowest step's time, as `HH:MM:SS`                                                                                  |
+| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries                                              |
+| `longest_item`                     | Text of the slowest step (on a tie, the one checked off first)                                                                              |
 
 A note still at `status: running` from an earlier day is an abandoned run:
 Obsidian was closed or crashed while it was going. Those runs never finish, so
@@ -152,6 +160,15 @@ Runs of one checklist over time:
 TABLE start, total_minutes, longest_item, status
 FROM "<folder>"
 WHERE source = [[Week Plan]]
+SORT start DESC
+```
+
+Runs of one checklist in a note that holds several:
+
+```dataview
+TABLE start, total_minutes, longest_item, status
+FROM "<folder>"
+WHERE source = [[Week Plan]] AND list_name = "Morning routine"
 SORT start DESC
 ```
 
@@ -181,9 +198,9 @@ and written to the note is safe.
 Not planned yet. Open or upvote an issue if you'd use one of these:
 
 - **Checklist kinds via a sub-tag**: `#timed/week` or `#timed/day` on the line
-  above a checklist, recorded on each run so you can group runs in Dataview even
-  when several checklists share one note, or when you copy the checklist into a
-  new note each time.
+  above a checklist, recorded on each run so you can group runs of different
+  checklists in Dataview, or of a checklist you copy into a new note each time.
+  To tell apart checklists within one note, name them (see `list_name`).
 
 ## Installation
 
