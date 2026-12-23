@@ -185,7 +185,7 @@ describe('SessionManager — basic sequential timing', () => {
 		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n' +
 				'## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n' +
 				'## In order\n\n- 00:00:05 - Two\n',
@@ -196,7 +196,7 @@ describe('SessionManager — basic sequential timing', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n' +
 				'## Slowest first\n\n' +
 				'- 00:00:05 - Two\n' +
@@ -518,7 +518,7 @@ describe('SessionManager — reading view bar chart hint', () => {
 		const content = vault.findContent('Week Plan timing');
 		assert.equal(
 			content,
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n' +
 				'> [!tip] Switch to Reading view (📖 the book icon) to see each item as a bar chart.\n\n' +
 				'## Slowest first\n\n' +
@@ -679,7 +679,7 @@ describe('SessionManager — pause and resume', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});
@@ -1023,7 +1023,7 @@ describe('SessionManager — checklist edited mid-run', () => {
 			'no phantom line should be appended for the insertion',
 		);
 		assert.ok(
-			notices.some((n) => n.includes('changed while timing')),
+			notices.some((n) => n.includes('you changed')),
 			'the user should be told the edit was not recorded',
 		);
 
@@ -1078,7 +1078,7 @@ describe('SessionManager — checklist edited mid-run', () => {
 			before,
 			'deleting a checked item must not append anything to the output note',
 		);
-		assert.ok(notices.some((n) => n.includes('changed while timing')));
+		assert.ok(notices.some((n) => n.includes('you changed')));
 	});
 
 	it('still times an item appended at the end of the list mid-run', async () => {
@@ -1093,7 +1093,7 @@ describe('SessionManager — checklist edited mid-run', () => {
 		// Append "C" — a pure tail add, no slot shifts.
 		await tick(manager, file, '#timed\n- [x] Start\n- [x] A\n- [ ] B\n- [ ] C\n');
 		assert.ok(
-			!notices.some((n) => n.includes('changed while timing')),
+			!notices.some((n) => n.includes('you changed')),
 			'a tail append is benign and should not warn',
 		);
 
@@ -1119,7 +1119,7 @@ describe('SessionManager — checklist edited mid-run', () => {
 
 		// Drop the trailing "C" — every remaining slot stays aligned.
 		await tick(manager, file, '#timed\n- [x] Start\n- [x] A\n- [ ] B\n');
-		assert.ok(!notices.some((n) => n.includes('changed while timing')));
+		assert.ok(!notices.some((n) => n.includes('you changed')));
 
 		clock.advance(3_000);
 		await tick(manager, file, '#timed\n- [x] Start\n- [x] A\n- [x] B\n');
@@ -1175,7 +1175,7 @@ describe('SessionManager — checklist edited mid-run', () => {
 		await tick(manager, file, '#timed\n- [x] Start\n- [x] A\n- [ ] B rev\n');
 
 		assert.equal(
-			notices.filter((n) => n.includes('changed while timing')).length,
+			notices.filter((n) => n.includes('you changed')).length,
 			1,
 			'a multi-keystroke rename should produce a single notice',
 		);
@@ -1185,6 +1185,20 @@ describe('SessionManager — checklist edited mid-run', () => {
 		clock.advance(3_000);
 		await tick(manager, file, '#timed\n- [x] Start\n- [x] A\n- [x] B rev\n');
 		assert.ok(vault.findContent('Week Plan timing')?.includes('- 00:00:03 - B rev\n'));
+	});
+
+	it('does not repeat the warning when autosave comes between keystrokes', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await tick(manager, file, '#timed\n- [ ] Start\n- [ ] A\n- [ ] B\n');
+		await tick(manager, file, '#timed\n- [x] Start\n- [ ] A\n- [ ] B\n');
+		for (const text of ['A r', 'A re', 'A rev']) {
+			const content = `#timed\n- [x] Start\n- [ ] ${text}\n- [ ] B\n`;
+			await tick(manager, file, content);
+			await tick(manager, file, content); // the save's own modify event
+		}
+
+		assert.equal(notices.filter((n) => n.includes('you changed')).length, 1);
 	});
 
 	it('warns and records nothing when two items are reordered mid-run', async () => {
@@ -1201,7 +1215,7 @@ describe('SessionManager — checklist edited mid-run', () => {
 		await tick(manager, file, '#timed\n- [x] Start\n- [x] A\n- [ ] C\n- [ ] B\n');
 
 		assert.equal(vault.findContent('Week Plan timing'), before, 'a reorder must not append anything');
-		assert.ok(notices.some((n) => n.includes('changed while timing')));
+		assert.ok(notices.some((n) => n.includes('you changed')));
 		assert.equal(manager.hasActiveSession(), true);
 	});
 
@@ -1221,6 +1235,113 @@ describe('SessionManager — checklist edited mid-run', () => {
 		clock.advance(2_000);
 		await tick(manager, file, '#timed\n- [x] Start\n- [x] X\n- [ ] A\n- [ ] B\n');
 		assert.ok(vault.findContent('Week Plan timing')?.includes('- 00:00:02 - X\n'));
+	});
+});
+
+describe('SessionManager — checklist names', () => {
+	let vault: FakeVault;
+	let clock: FakeClock;
+
+	beforeEach(() => {
+		vault = new FakeVault();
+		clock = new FakeClock();
+	});
+
+	async function tick(manager: SessionManager, file: TFile, content: string) {
+		vault.disk.set(file.path, content);
+		await manager.handleFileContent(file, content);
+	}
+
+	it('uses the full name in notices, the run note and its filename, and sets list_name', async () => {
+		const { manager, notices } = makeManager(vault, clock, { filenameTemplate: '{{title}} timing' });
+		const file = sourceFile('Week Plan.md');
+		await tick(manager, file, '#timed Morning: "early"\n- [ ] Start\n- [ ] A\n');
+		await tick(manager, file, '#timed Morning: "early"\n- [x] Start\n- [ ] A\n');
+		await tick(manager, file, '#timed Morning: "early"\n- [x] Start\n- [x] A\n');
+
+		assert.ok(notices.some((n) => n === '▶️ "Week Plan - Morning: "early"" started'));
+		const content = vault.files.get('Week Plan - Morning- -early- timing.md');
+		assert.ok(content, `unexpected files: ${[...vault.files.keys()].join()}`);
+		assert.ok(content.includes('\n# Week Plan - Morning: "early" timing\n'));
+		assert.ok(content.includes('\nlist_name: "Morning: \\"early\\""\n'));
+	});
+
+	it('numbers an unnamed checklist as the sidebar does, counting untimed ones', async () => {
+		const { manager } = makeManager(vault, clock, { filenameTemplate: '{{title}}' });
+		const file = sourceFile('Week Plan.md');
+		const before = '#checklist\n- [ ] X\n\n#timed\n';
+		await tick(manager, file, `${before}- [ ] Start\n- [ ] A\n`);
+		await tick(manager, file, `${before}- [x] Start\n- [ ] A\n`);
+		await tick(manager, file, `${before}- [x] Start\n- [x] A\n`);
+
+		assert.ok(vault.files.get('Week Plan - List 2.md')?.includes('\nlist_name: "List 2"\n'));
+	});
+
+	it('leaves list_name empty and the filename as it was for one unnamed checklist', async () => {
+		const { manager } = makeManager(vault, clock, { filenameTemplate: '{{title}} timing' });
+		const file = sourceFile('Week Plan.md');
+		await tick(manager, file, '#timed\n- [ ] Start\n- [ ] A\n');
+		await tick(manager, file, '#timed\n- [x] Start\n- [ ] A\n');
+		await tick(manager, file, '#timed\n- [x] Start\n- [x] A\n');
+
+		assert.ok(vault.files.get('Week Plan timing.md')?.includes('\nlist_name: \n'));
+	});
+
+	it('keeps the old name when renamed during a run, warning once per rename', async () => {
+		const { manager, notices } = makeManager(vault, clock, { filenameTemplate: '{{title}}' });
+		const file = sourceFile('Week Plan.md');
+		const renamed = () => notices.filter((n) => n.includes('you renamed "Week Plan - Old"')).length;
+		await tick(manager, file, '#timed Old\n- [ ] Start\n- [ ] A\n- [ ] B\n');
+		await tick(manager, file, '#timed Old\n- [x] Start\n- [ ] A\n- [ ] B\n');
+		// Typed one key at a time.
+		await tick(manager, file, '#timed Ol\n- [x] Start\n- [ ] A\n- [ ] B\n');
+		await tick(manager, file, '#timed New\n- [x] Start\n- [ ] A\n- [ ] B\n');
+		assert.equal(renamed(), 1);
+
+		await tick(manager, file, '#timed New\n- [x] Start\n- [x] A\n- [ ] B\n');
+		assert.equal(renamed(), 1, 'a check-off is not a rename');
+		await tick(manager, file, '#timed Newer\n- [x] Start\n- [x] A\n- [ ] B\n');
+		assert.equal(renamed(), 2, 'a later rename warns again');
+		assert.deepEqual([...vault.files.keys()], ['Week Plan - Old.md']);
+	});
+
+	it('does not warn when the old name is put back after a check-off', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		const steps = '- [x] Start\n- [ ] A\n- [ ] B\n';
+		await tick(manager, file, '#timed Old\n- [ ] Start\n- [ ] A\n- [ ] B\n');
+		await tick(manager, file, `#timed Old\n${steps}`);
+		await tick(manager, file, `#timed New\n${steps}`);
+		await tick(manager, file, '#timed New\n- [x] Start\n- [x] A\n- [ ] B\n');
+		await tick(manager, file, '#timed Old\n- [x] Start\n- [x] A\n- [ ] B\n');
+
+		assert.equal(notices.filter((n) => n.includes('you renamed')).length, 1);
+	});
+
+	it('writes separate run notes for two lists whose long names start the same', async () => {
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		const start = '#timed Go through these steps every morning before opening the mail';
+		const note = (home: string, work: string) =>
+			`${start} at home\n- [${home[0]}] Start\n- [${home[1]}] A\n\n${start} at work\n- [${work[0]}] Start\n- [${work[1]}] A\n`;
+		await tick(manager, file, note('  ', '  '));
+		await tick(manager, file, note('x ', '  '));
+		await tick(manager, file, note('xx', '  '));
+		await tick(manager, file, note('  ', '  '));
+		await tick(manager, file, note('  ', 'x '));
+		await tick(manager, file, note('  ', 'xx'));
+
+		assert.equal(vault.files.size, 2);
+	});
+
+	it('does not call it a rename when a second checklist is added during a run', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await tick(manager, file, '#timed\n- [ ] Start\n- [ ] A\n');
+		await tick(manager, file, '#timed\n- [x] Start\n- [ ] A\n');
+		await tick(manager, file, '#timed\n- [x] Start\n- [ ] A\n\n#timed\n- [ ] Other\n');
+
+		assert.ok(!notices.some((n) => n.includes('you renamed')));
 	});
 });
 
@@ -1502,7 +1623,7 @@ describe('SessionManager — overwrite existing file setting', () => {
 		);
 		assert.equal(
 			content,
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:01\nstatus: completed\nsource: "[[Week Plan]]"\ntotal: 00:00:01\ntotal_minutes: 0\nlongest: 00:00:01\nlongest_minutes: 0\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:01\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:01\ntotal_minutes: 0\nlongest: 00:00:01\nlongest_minutes: 0\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n' +
 				'## Slowest first\n\n' +
 				'- 00:00:01 - Two\n' +
@@ -1650,7 +1771,7 @@ describe('SessionManager — run note properties', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
 				'# Week Plan timing\n\n## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});
@@ -1813,7 +1934,7 @@ describe('SessionManager — summary updated after each step', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
 				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { checklistName, parseListName, resolveListNames } from './checklist-name';
+import { checklistName, fileListNames, parseListName, resolveListNames } from './checklist-name';
 
 describe('parseListName', () => {
 	const cases: [string, string][] = [
@@ -90,5 +90,31 @@ describe('checklistName', () => {
 	it('is the note name, plus the list name if there is one', () => {
 		assert.equal(checklistName('Week Plan', ''), 'Week Plan');
 		assert.equal(checklistName('Week Plan', 'Morning routine'), 'Week Plan - Morning routine');
+	});
+});
+
+describe('fileListNames', () => {
+	it('replaces characters a filename cannot hold, and a leading dot', () => {
+		assert.deepEqual(fileListNames(['Plan/review: 9:00? [draft]', '.NET upgrade', '. .hidden']), [
+			'Plan-review- 9-00- -draft-',
+			'NET upgrade',
+			'hidden',
+		]);
+	});
+
+	it('shortens a list name that is a whole sentence', () => {
+		const [name] = fileListNames(['🌅'.repeat(300)]);
+		assert.equal(Array.from(name ?? '').length, 50);
+	});
+
+	it('keeps names apart that become the same', () => {
+		const start = 'Go through these steps every morning before opening the mail';
+		const [home, work] = fileListNames([`${start} at home`, `${start} at work`]);
+		assert.notEqual(home, work);
+		assert.deepEqual(fileListNames(['A/B', 'A:B', 'a-b']), ['A-B', 'A-B 2', 'a-b 3']);
+	});
+
+	it('leaves an unnamed checklist unnamed', () => {
+		assert.deepEqual(fileListNames(['']), ['']);
 	});
 });

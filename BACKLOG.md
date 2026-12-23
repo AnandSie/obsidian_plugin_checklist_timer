@@ -17,13 +17,13 @@ decision rather than a silent resolve in a later PR.
 - Filename templates that integrate with existing note templates (e.g.
   Templater).
 - A "kind" label per checklist via a nested tag (`#timed/week`, `#timed/day`),
-  written into the run note's properties, so runs can be grouped for Dataview
-  analysis when the source note alone can't tell them apart — several timed
-  checklists in one note, or a fresh copy of the checklist each time (e.g. from
-  a template into each weekly note). Nested rather than `#timed-week` so
-  Obsidian treats it as a child of `#timed`. Already parses as a timed checklist
-  today (the tag match is a substring check); only the output side is missing.
-  Grouping by the `source` property covers the author's one-note-per-checklist
+  written into the run note's properties, so runs of different checklists can be
+  grouped for Dataview analysis, or runs of a checklist that is copied into a
+  fresh note each time (e.g. from a template into each weekly note). Checklists
+  within one note are already told apart by `list_name`. Nested rather than
+  `#timed-week` so Obsidian treats it as a child of `#timed`. Already parses as
+  a timed checklist today (the tag match is a substring check); only the output
+  side is missing. Grouping by `source` and `list_name` covers the author's
   setup, so this waits.
 - Checklist sidebar features the Checklist plugin has beyond the minimum: a
   button to collapse or expand all checklists, every unchecked item in the vault
@@ -116,6 +116,10 @@ and these cases are still unhandled:
   common prefix, so the text comparison sees no shift. Degenerate; noted only
   for completeness (identical text is already indistinguishable downstream).
 
+- **Times next to the wrong steps in the sidebar.** Recorded times are kept by
+  the step's position, so inserting or deleting a step above ones already
+  checked off shows their times one row off. The run note is correct.
+
 **Fuller fix (not applied):**
 
 1. Match previous → current items by **text identity** (index as tiebreaker for
@@ -128,14 +132,14 @@ and these cases are still unhandled:
 3. "Last item" / completion detection (`index === items.length - 1`) becomes
    last-by-identity rather than last-by-position.
 
-**Why not done now:** it's a real redesign of the detection core and its cache
-shape, touches completion/reset logic, and needs duplicate-text disambiguation
-thought through. The positional approach is also load-bearing for the "no
-session resume" baseline-scan behavior (`!previousState` early return). Wanted a
-deliberate decision, not a rushed rewrite inside the safety-net PR. A hard
-"freeze the list at session start, reject all edits" model was considered and
-rejected as too rigid for real weekly-review runs, where discovering a missing
-step mid-run is normal.
+**Not intended for now:** changing a checklist during a run is deliberately not
+a feature (see "Changing a checklist during a run" in `docs/design.md`), and the
+safety net is enough to protect recorded times. This plan is kept in case that
+decision changes. It would also be a real redesign of the detection core and its
+cache shape, touching completion/reset logic and needing duplicate-text
+disambiguation. The positional approach is also load-bearing for the "no session
+resume" baseline-scan behavior (`!previousState` early return). Freezing the
+list at the start of a run and rejecting all edits was rejected as too rigid.
 
 # Settled review findings
 

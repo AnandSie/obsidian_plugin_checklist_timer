@@ -33,7 +33,7 @@ export interface ChecklistTimerSettings {
 	autoSwitchSessions: boolean;
 	// Vault-relative folder for timing output notes. Empty = vault root.
 	outputFolder: string;
-	// Supports {{date}} and {{title}} placeholders.
+	// Supports {{date}}, {{title}} and {{list}} placeholders (see renderFilename).
 	filenameTemplate: string;
 	// When true (default), a finished checklist, timed or not, has every item
 	// unchecked, so a recurring process (e.g. a weekly review template) is
