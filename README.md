@@ -37,12 +37,12 @@ simply not timed:
 ```
 
 A run ends when the last item is checked off, or you stop it manually from the
-checklist sidebar or with the "Stop active timer" command. The timing note is
-written incrementally as you go, so even an abandoned checklist keeps whatever
-was already timed. A summary sorted by duration (slowest first), with the total,
-sits above the step list so the bottleneck is easy to spot. It is kept up to
-date after every step (see "Update summary after each step" under Settings), so
-an abandoned checklist has it too.
+checklist sidebar or with the "Stop active timer" command, or reset its
+checklist. The timing note is written incrementally as you go, so even an
+abandoned checklist keeps whatever was already timed. A summary sorted by
+duration (slowest first), with the total, sits above the step list so the
+bottleneck is easy to spot. It is kept up to date after every step (see "Update
+summary after each step" under Settings), so an abandoned checklist has it too.
 
 If you need to step away mid-run, pause the timer: click the timer in the status
 bar (`⏱ Step: 00:04:12 – ⏸`), or run the "Pause active timer" command. Time
@@ -72,9 +72,18 @@ inline queries (`` `= this.file.name` ``) show their result.
 - While a run is going, its checklist comes first. Each step already checked off
   shows its time, and the current step shows a running time. Pause, resume and
   stop sit at the top.
+- Reset a checklist you didn't finish with the reset button below it, shown once
+  a step is checked. If it's being timed, the timer stops first and its times
+  are kept. **Undo** in the notice puts the check marks back.
 - Click a step's text to jump to its line in the note.
-- A checklist with every step checked disappears from the sidebar, unless you
-  turn on **Show completed checklists**.
+- If you turn off **Reset checklist when finished**, a finished checklist
+  disappears from the sidebar, unless you turn on **Show completed checklists**.
+
+A finished checklist, timed or not, is reset automatically: every step is
+unchecked, ready for next time. Turn off **Reset checklist when finished** to
+keep the check marks. Stopping the timer leaves them alone. To stop a run and
+reset its checklist in one go, run the "Reset active checklist" command; like
+the others, it can be bound to a hotkey or a button.
 
 Only one checklist can be timed at a time. If you start a second one while
 another is running, by default the first is stopped automatically (saving what
@@ -96,6 +105,8 @@ it had timed) and the second starts — this is configurable.
 - **Auto-switch between checklists** — automatically stop-and-switch when a
   second timed checklist is started while one is running, instead of blocking it
   (default on).
+- **Reset checklist when finished** — uncheck every step once they're all
+  checked, or once a timed run reaches its last step (default on).
 - **Update summary after each step** — keep the note's totals and slowest-first
   list up to date after every step, so an abandoned run still has them (default
   on). Turn it off to fill them in only when the run ends.
@@ -130,14 +141,14 @@ title pointing at Reading view; it's left out here.
 Each run note has frontmatter properties that Dataview can query directly, with
 no DataviewJS needed:
 
-| Property                           | Meaning                                                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `start`, `end`                     | When the run started, and when its last step was checked off (UTC)                                                   |
-| `status`                           | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, or another checklist was started) |
-| `source`                           | Link to the checklist note that was timed                                                                            |
-| `total`, `longest`                 | Total run time, and the slowest step's time, as `HH:MM:SS`                                                           |
-| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries                       |
-| `longest_item`                     | Text of the slowest step (on a tie, the one checked off first)                                                       |
+| Property                           | Meaning                                                                                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`, `end`                     | When the run started, and when its last step was checked off (UTC)                                                                       |
+| `status`                           | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, by a reset, or because another checklist was started) |
+| `source`                           | Link to the checklist note that was timed                                                                                                |
+| `total`, `longest`                 | Total run time, and the slowest step's time, as `HH:MM:SS`                                                                               |
+| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries                                           |
+| `longest_item`                     | Text of the slowest step (on a tie, the one checked off first)                                                                           |
 
 A note still at `status: running` from an earlier day is an abandoned run:
 Obsidian was closed or crashed while it was going. Those runs never finish, so

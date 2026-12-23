@@ -61,7 +61,7 @@ export interface NotifyOptions {
 	openInReadingView?: boolean;
 	// True only for the session-finish notice, and only when
 	// autoOpenOutputNote is on and this isn't the incidental stop of an
-	// auto-switch (see finishSession's suppressAutoOpen) — tells main.ts to
+	// auto-switch (see announceFinish's suppressAutoOpen) — tells main.ts to
 	// open outputFile immediately, not just on click. Resolved here rather
 	// than left for main.ts to re-check the setting, so main.ts can treat
 	// every flag on this object the same way (read, don't reinterpret).
@@ -75,6 +75,9 @@ export interface NotifyOptions {
 	// notice or on warnings: those always show, since without them a check-off
 	// that wasn't timed would go unnoticed.
 	routine?: boolean;
+	// Set on reset notices: adds an Undo button that calls this, which puts
+	// the check marks back.
+	undo?: () => Promise<void>;
 }
 
 export type Notifier = (message: string, options?: NotifyOptions) => void;

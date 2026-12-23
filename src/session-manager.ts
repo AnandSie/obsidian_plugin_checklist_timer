@@ -2,11 +2,13 @@ import type { TFile } from 'obsidian';
 import {
 	ChecklistBlock,
 	ChecklistItem,
-	findTimedBlocks,
+	findChecklists,
+	FoundChecklist,
 	resolveStartIndex,
 	toggleStep,
 	uncheckBlock,
 } from './utils/checklist';
+import { checklistName, resolveListNames } from './utils/checklist-name';
 import { formatDuration, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
 import { OUTPUT_NOTE_MARKER } from './utils/duration-bars';
 import { appendStepLine, applySummary, buildSummary, TimedResult } from './utils/summary';
@@ -17,6 +19,8 @@ import { EditorAccess, Notifier, NotifyOptions, VaultAccess } from './timer-port
 // clickable CTA to open the result note, so give the user more time to
 // notice and click it.
 const FINISH_NOTICE_DURATION_MS = 10_000;
+// Same for a reset notice, which carries the Undo button.
+const RESET_NOTICE_DURATION_MS = 10_000;
 
 // A recorded step, with its position in the checklist so the checklist
 // sidebar can show the time next to the right step even when two steps share
@@ -25,8 +29,45 @@ interface IndexedResult extends TimedResult {
 	index: number;
 }
 
+// What is remembered about a checklist between two looks at its note.
+interface BlockState {
+	// The steps as last seen: the baseline the check-off diff compares against.
+	// Text is kept next to the checked flag so processBlock can tell a genuine
+	// check-off (same slot, text unchanged, flag flipped) from the list
+	// shifting under it (an insert, delete, or rename).
+	steps: { checked: boolean; text: string }[];
+	// Whether the "checklist changed while timing" notice was shown for the
+	// edit going on now. handleFileContent runs per editor-change (≈ per
+	// keystroke), so without this a single mid-run edit stacks a notice per
+	// keystroke. Cleared once the list parses without a shift again.
+	shiftNotified: boolean;
+	// Which steps the last reset unchecked, to recognise that reset being
+	// undone in the editor (see undoesReset).
+	resetFrom: boolean[] | null;
+}
+
+// A reset that unchecked something.
+interface Reset {
+	// The checklist's name (see GLOSSARY.md).
+	name: string;
+	// Puts the check marks back.
+	undo: () => Promise<void>;
+}
+
+// A run that has ended and whose run note is written, but which hasn't been
+// announced yet: a reset goes in between (see processBlock).
+interface FinishedRun {
+	session: ActiveSession;
+	reason: 'completed' | 'stopped';
+	totalMs: number;
+	// Set when the final write to the run note failed.
+	writeError: string | null;
+}
+
 interface ActiveSession {
-	filePath: string;
+	// The checklist's note. Obsidian updates its path on a rename, so read the
+	// path from here rather than keeping a copy.
+	file: TFile;
 	blockStartLine: number;
 	// When the session itself started (the start item's check-off) — kept
 	// separate from lastEventTime, which advances on every subsequent
@@ -62,7 +103,7 @@ interface ActiveSession {
 	// lastEventTime so time spent paused is never attributed to any item.
 	pausedAt: number | null;
 	// Cumulative length of every *resolved* pause (each folded span, summed by
-	// applyPauseOffset). finishSession subtracts this from lastEventTime when
+	// applyPauseOffset). closeRun subtracts this from lastEventTime when
 	// writing the `end` frontmatter property, so `end - start` stays equal to
 	// `total` — the invariant the output-format section of docs/design.md relies on
 	// — even across pauses. A still-open pause isn't counted (it lies after
@@ -97,6 +138,24 @@ export interface ActiveRun {
 	pausedAt: number | null;
 }
 
+// Whether this many steps getting checked at once is the last reset being undone
+// in the editor (Cmd+Z), not check-offs: read as those, it would start a run and
+// reset the list right away again. An undo brings back what the reset
+// unchecked, except perhaps the step ticked just before, which the editor can
+// undo in the same go. A late event with the note's content from before the
+// reset looks the same, and is no check-off either. The reset left every step
+// unchecked, so with any step checked just before, these are check-offs.
+function undoesReset(before: BlockState['steps'], { steps, resetFrom }: BlockState): boolean {
+	if (!resetFrom || resetFrom.length !== steps.length) return false;
+	if (before.some((step) => step.checked)) return false;
+	if (steps.some((step, i) => step.checked && !resetFrom[i])) return false;
+	return steps.filter((step, i) => !step.checked && resetFrom[i]).length <= 1;
+}
+
+function sameTexts(block: ChecklistBlock, texts: string[]): boolean {
+	return block.items.length === texts.length && block.items.every((item, i) => item.text === texts[i]);
+}
+
 // Tracks at most one running session across the whole vault (see docs/design.md:
 // "only one timer active at a time"). The output note is written
 // incrementally, one item at a time, so progress survives even if the
@@ -105,18 +164,9 @@ export interface ActiveRun {
 // handleItemChecked.
 export class SessionManager {
 	private activeSession: ActiveSession | null = null;
-	// Per-block snapshot from the previous parse — the baseline the positional
-	// check-off diff compares against. Item text is kept alongside the checked
-	// flag so processBlock can tell a genuine check-off (same slot, text
-	// unchanged, flag flipped) from the list shifting under it (an insert,
-	// delete, or rename that moves every slot below it).
-	private readonly blockStateCache = new Map<string, { checked: boolean; text: string }[]>();
-	// Block keys we've already shown the "checklist changed while timing" notice
-	// for. handleFileContent runs per editor-change (≈ per keystroke), so without
-	// this a single mid-run edit — typing a new item's name, renaming one —
-	// stacks a notice per keystroke. Cleared for a block the moment it parses
-	// without a shift again, so a later, separate edit warns afresh.
-	private readonly blockShiftNotified = new Set<string>();
+	// Per note, each checklist's state by the line of its first step. Keyed by
+	// the TFile itself, which stays the same object when a note is renamed.
+	private readonly blockStates = new WeakMap<TFile, Map<number, BlockState>>();
 
 	constructor(
 		private readonly vault: VaultAccess,
@@ -147,7 +197,7 @@ export class SessionManager {
 	getActiveTask(): ActiveTask | null {
 		const session = this.activeSession;
 		if (!session) return null;
-		// Null once no step is left (the block is done but finishSession hasn't
+		// Null once no step is left (the block is done but closeRun hasn't
 		// run yet), so the status bar hides instead of flashing a stale name.
 		const nextItem = session.items[this.currentIndex(session)];
 		if (!nextItem) return null;
@@ -163,7 +213,7 @@ export class SessionManager {
 		if (!session) return null;
 		const currentIndex = this.currentIndex(session);
 		return {
-			filePath: session.filePath,
+			filePath: session.file.path,
 			blockStartLine: session.blockStartLine,
 			recorded: session.results.map(({ index, durationMs }) => ({ index, durationMs })),
 			currentIndex: currentIndex === -1 ? null : currentIndex,
@@ -250,37 +300,78 @@ export class SessionManager {
 	}
 
 	async handleFileContent(file: TFile, content: string) {
-		const blocks = findTimedBlocks(content, this.settings.timedTag);
-		for (const block of blocks) {
-			await this.processBlock(file, block);
+		const checklists = this.checklistsIn(content);
+		this.followMoves(file, checklists);
+		for (const checklist of checklists) {
+			await this.processBlock(file, checklist);
 		}
 	}
 
-	// Records a baseline for every timed block that has none yet, without
-	// detecting any check-off. Blocks already tracked are left alone.
-	private seedBlockState(file: TFile, content: string) {
-		for (const block of findTimedBlocks(content, this.settings.timedTag)) {
-			const key = this.blockKey(file, block);
-			if (this.blockStateCache.has(key)) continue;
-			this.blockStateCache.set(
-				key,
-				block.items.map((item) => ({ checked: item.checked, text: item.text })),
-			);
+	// Lines each checklist's state up with where the checklist is now: a list
+	// that moved (a line added above it) keeps its state, and state for a line
+	// nothing is on any more goes. Left behind, it would be compared with a list
+	// that gets there later, and steps checked since would read as check-offs.
+	private followMoves(file: TFile, checklists: FoundChecklist[]) {
+		const old = new Map(this.statesOf(file));
+		const states = new Map<number, BlockState>();
+		const claim = (matches: (block: ChecklistBlock, state: BlockState, line: number) => boolean) => {
+			for (const { block } of checklists) {
+				if (states.has(block.startLine)) continue;
+				const found = [...old].find(([line, state]) => matches(block, state, line));
+				if (!found) continue;
+				old.delete(found[0]);
+				states.set(block.startLine, found[1]);
+			}
+		};
+		const sameSteps = (block: ChecklistBlock, state: BlockState) =>
+			sameTexts(block, state.steps.map((step) => step.text));
+		claim((block, state, line) => line === block.startLine && sameSteps(block, state));
+		claim(sameSteps);
+		// Same place, but its steps were edited.
+		claim((block, _state, line) => line === block.startLine);
+		this.blockStates.set(file, states);
+	}
+
+	private checklistsIn(content: string): FoundChecklist[] {
+		return findChecklists(content, this.settings.checklistTag, this.settings.timedTag);
+	}
+
+	// Records a baseline for every checklist that has none yet, without
+	// detecting any check-off. Checklists already tracked are left alone.
+	// main.ts calls this when a note opens, so the first tick in it counts.
+	seedBlockState(file: TFile, content: string) {
+		for (const { block } of this.checklistsIn(content)) {
+			if (!this.statesOf(file).has(block.startLine)) this.recordSteps(file, block);
 		}
 	}
 
-	private blockKey(file: TFile, block: ChecklistBlock): string {
-		return `${file.path}#${block.startLine}`;
+	private statesOf(file: TFile): Map<number, BlockState> {
+		let states = this.blockStates.get(file);
+		if (!states) {
+			states = new Map();
+			this.blockStates.set(file, states);
+		}
+		return states;
 	}
 
-	private async processBlock(file: TFile, block: ChecklistBlock) {
-		const key = this.blockKey(file, block);
-		const currentState = block.items.map((item) => ({
-			checked: item.checked,
-			text: item.text,
-		}));
-		const previousState = this.blockStateCache.get(key);
-		this.blockStateCache.set(key, currentState);
+	// Makes the checklist's current steps its baseline, and returns its state.
+	private recordSteps(file: TFile, block: ChecklistBlock): BlockState {
+		const states = this.statesOf(file);
+		const state = states.get(block.startLine) ?? { steps: [], shiftNotified: false, resetFrom: null };
+		state.steps = block.items.map(({ checked, text }) => ({ checked, text }));
+		states.set(block.startLine, state);
+		return state;
+	}
+
+	private isRunOn(file: TFile, startLine: number): boolean {
+		const session = this.activeSession;
+		return session !== null && session.file.path === file.path && session.blockStartLine === startLine;
+	}
+
+	private async processBlock(file: TFile, { block, timed }: FoundChecklist) {
+		const previousState = this.statesOf(file).get(block.startLine)?.steps;
+		const state = this.recordSteps(file, block);
+		const currentState = state.steps;
 
 		// First time we've seen this block — don't fire on pre-existing checks
 		// (no session resume by design, see docs/design.md).
@@ -314,7 +405,7 @@ export class SessionManager {
 			const session = this.activeSession;
 			if (
 				session &&
-				session.filePath === file.path &&
+				session.file.path === file.path &&
 				session.blockStartLine === block.startLine
 			) {
 				// Keep the status-bar's active-item view (getActiveTask) in step
@@ -324,8 +415,8 @@ export class SessionManager {
 				// keeps getActiveTask's pivot right for the common insert case.)
 				session.items = block.items;
 				session.startIndex = resolveStartIndex(block, this.settings.startTag);
-				if (!this.blockShiftNotified.has(key)) {
-					this.blockShiftNotified.add(key);
+				if (!state.shiftNotified) {
+					state.shiftNotified = true;
 					this.notify(
 						`Checklist timer: "${session.title}" — the checklist changed while timing; that edit wasn't recorded, timing continues.`,
 						this.resultFileOptions(session),
@@ -334,38 +425,69 @@ export class SessionManager {
 			}
 			return;
 		}
-		this.blockShiftNotified.delete(key);
+		state.shiftNotified = false;
 
 		const newlyChecked: number[] = [];
-		currentState.forEach((state, index) => {
+		currentState.forEach((step, index) => {
 			// previousState[index] is undefined for a brand-new tail slot — an
 			// item that just appeared, not one that transitioned false -> true.
 			// Without this guard a freshly appended `- [x]` line reads as a
 			// check-off (and, at the last slot, finishes and resets the run).
-			if (state.checked && previousState[index] && !previousState[index].checked) {
+			if (step.checked && previousState[index] && !previousState[index].checked) {
 				newlyChecked.push(index);
 			}
 		});
 
-		const startIndex = resolveStartIndex(block, this.settings.startTag);
-		for (const index of newlyChecked) {
-			await this.handleItemChecked(file, block, index, startIndex);
+		if (newlyChecked.length === 0) return;
+
+		if (newlyChecked.length > 1 && undoesReset(previousState, state)) return;
+
+		let finished: FinishedRun | null = null;
+		if (timed) {
+			const startIndex = resolveStartIndex(block, this.settings.startTag);
+			for (const index of newlyChecked) {
+				finished = (await this.handleItemChecked(file, block, index, startIndex)) ?? finished;
+			}
+		}
+		const allChecked = currentState.every((step) => step.checked);
+		// With the last step already checked before its turn, checking it off can't
+		// end the run; no step being left after the start step does.
+		if (!finished && this.isRunOn(file, block.startLine)) {
+			const startIndex = this.activeSession?.startIndex ?? 0;
+			if (!currentState.some((step, index) => index > startIndex && !step.checked)) {
+				finished = await this.closeRun('completed');
+			}
+		}
+
+		// The reset comes before the finish notice, since that notice may itself
+		// navigate a leaf (autoOpenOutputNote): the reset needs the note's live
+		// editor still discoverable via EditorAccess.getOpenEditor.
+		let reset: Reset | null = null;
+		if (this.settings.resetOnCompletion && (finished || allChecked)) {
+			// Never inside the editor-change event itself: writing to the editor
+			// while it is still applying a change is an error in CodeMirror.
+			await Promise.resolve();
+			reset = await this.uncheckChecklist(file, block);
+		}
+		if (finished) {
+			this.announceFinish(finished);
+		} else if (reset) {
+			this.notifyReset(`✅ "${reset.name}" done, checklist reset`, reset);
 		}
 	}
 
+	// Returns the run this check-off completed, if it did; the caller announces
+	// it. (A run stopped by auto-switch is announced here.)
 	private async handleItemChecked(
 		file: TFile,
 		block: ChecklistBlock,
 		index: number,
 		startIndex: number,
-	) {
-		if (index < startIndex) return;
+	): Promise<FinishedRun | null> {
+		if (index < startIndex) return null;
 
 		const session = this.activeSession;
-		const isSameBlock =
-			session !== null &&
-			session.filePath === file.path &&
-			session.blockStartLine === block.startLine;
+		const isSameBlock = this.isRunOn(file, block.startLine);
 
 		if (index === startIndex) {
 			if (session) {
@@ -374,7 +496,7 @@ export class SessionManager {
 						`Checklist timer: "${session.title}" is already being timed.`,
 						this.resultFileOptions(session),
 					);
-					return;
+					return null;
 				}
 				if (this.settings.autoSwitchSessions) {
 					this.notify(
@@ -383,14 +505,15 @@ export class SessionManager {
 					);
 					// suppressAutoOpen: the user is mid-check-off on a *new*
 					// checklist, not asking to see the old one's results — see
-					// finishSession's doc comment on this parameter.
-					await this.finishSession('stopped', undefined, undefined, { suppressAutoOpen: true });
+					// announceFinish's doc comment on this parameter.
+					const stopped = await this.closeRun('stopped');
+					if (stopped) this.announceFinish(stopped, { suppressAutoOpen: true });
 				} else {
 					this.notify(
 						`Checklist timer: "${session.title}" is already being timed — this checklist won't be tracked. Turn on auto-switch in settings to switch automatically instead.`,
 						this.resultFileOptions(session),
 					);
-					return;
+					return null;
 				}
 			}
 			this.startSession(file, block, startIndex);
@@ -399,9 +522,9 @@ export class SessionManager {
 			// but nothing would ever trigger its finish, since the "last item
 			// checked" check below only runs for indices *after* startIndex.
 			if (startIndex === block.items.length - 1) {
-				await this.finishSession('completed', file, block);
+				return this.closeRun('completed');
 			}
-			return;
+			return null;
 		}
 
 		if (!session || !isSameBlock) {
@@ -411,11 +534,11 @@ export class SessionManager {
 					this.resultFileOptions(session),
 				);
 			}
-			return;
+			return null;
 		}
 
 		const item = block.items[index];
-		if (!item) return;
+		if (!item) return null;
 
 		// A check-off while still paused is an implicit resume — fold the
 		// paused span out first so it doesn't inflate this item's recorded time.
@@ -433,29 +556,35 @@ export class SessionManager {
 		}
 
 		if (index === block.items.length - 1) {
-			await this.finishSession('completed', file, block);
+			return this.closeRun('completed');
 		}
+		return null;
 	}
 
 	// A tick from the checklist sidebar: flips the step's checkbox in the note,
 	// then handles the new content exactly as an editor change, so a tick is
 	// timed the same wherever it happens. The editor or vault event the write
-	// itself fires is then a no-op (the block-state cache has already moved
+	// itself fires is then a no-op (the checklist's recorded state has already moved
 	// on). Returns false, writing nothing, when the line no longer holds that
 	// step (the note changed after the sidebar last drew it).
 	async toggleStep(file: TFile, line: number, text: string): Promise<boolean> {
-		// One tick at a time: each reads the note and writes it back, so two
-		// overlapping ticks would otherwise both start from the same content
-		// and the second write would drop the first tick.
-		const result = this.toggleQueue.then(() => this.toggleStepNow(file, line, text));
-		this.toggleQueue = result.then(
+		return this.enqueue(() => this.toggleStepNow(file, line, text));
+	}
+
+	// One sidebar action at a time: each reads the note and writes it back, so
+	// two overlapping ticks would otherwise both start from the same content
+	// and the second write would drop the first tick. Don't enqueue from code
+	// that a queued action awaits (such as processBlock): it would wait forever.
+	private enqueue<T>(action: () => Promise<T>): Promise<T> {
+		const result = this.actionQueue.then(action);
+		this.actionQueue = result.then(
 			() => undefined,
 			() => undefined,
 		);
 		return result;
 	}
 
-	private toggleQueue: Promise<void> = Promise.resolve();
+	private actionQueue: Promise<void> = Promise.resolve();
 
 	private async toggleStepNow(file: TFile, line: number, text: string): Promise<boolean> {
 		let written: string | null = null;
@@ -470,7 +599,11 @@ export class SessionManager {
 			return written;
 		});
 		if (written === null) return false;
-		await this.handleFileContent(file, written);
+		// In an open editor the write's own editor-change may already have
+		// handled the tick, and even reset the checklist: `written` would then be
+		// out of date and read as new check-offs, so take what's there now.
+		const live = this.editorAccess.getOpenEditor(file.path)?.getValue();
+		await this.handleFileContent(file, live ?? written);
 		return true;
 	}
 
@@ -479,14 +612,75 @@ export class SessionManager {
 			this.notify('Checklist timer: no active timer.');
 			return;
 		}
-		await this.finishSession('stopped');
+		const stopped = await this.closeRun('stopped');
+		if (stopped) this.announceFinish(stopped);
+	}
+
+	// Resets one checklist by hand (the checklist sidebar's reset button). If
+	// it holds the run in progress, that run is stopped first. Returns false,
+	// changing nothing, when the checklist at that line no longer has these
+	// steps (the note changed after the sidebar last drew it). Any other
+	// failure shows its own notice and returns true.
+	resetChecklist(file: TFile, startLine: number, texts: string[]): Promise<boolean> {
+		return this.enqueue(() =>
+			this.resetNow(file, startLine, (block) => sameTexts(block, texts)),
+		);
+	}
+
+	// Resets the checklist holding the run in progress, wherever it is.
+	async resetActiveChecklist() {
+		const session = this.activeSession;
+		if (!session) {
+			this.notify('Checklist timer: no run in progress to reset.');
+			return;
+		}
+		const { startIndex } = session;
+		const startText = session.items[startIndex]?.text;
+		// Only the start step is compared: steps added at the end since the last
+		// check-off are fine, but another checklist that moved to this line isn't.
+		const done = await this.enqueue(() =>
+			this.resetNow(
+				session.file,
+				session.blockStartLine,
+				(block) => block.items[startIndex]?.text === startText,
+			),
+		);
+		if (!done) {
+			this.notify(
+				`Checklist timer: "${session.title}" changed in the note, so it wasn't reset. Timing continues.`,
+				this.resultFileOptions(session),
+			);
+		}
+	}
+
+	private async resetNow(
+		file: TFile,
+		startLine: number,
+		matches: (block: ChecklistBlock) => boolean,
+	): Promise<boolean> {
+		let block: ChecklistBlock | null;
+		try {
+			const content =
+				this.editorAccess.getOpenEditor(file.path)?.getValue() ?? (await this.vault.read(file));
+			block = this.checklistAt(content, startLine);
+		} catch (err) {
+			this.notifyResetFailure(file, err);
+			return true;
+		}
+		// Checked before stopping the run, so a refused reset leaves it going.
+		if (!block || !matches(block)) return false;
+		const stopped = this.isRunOn(file, startLine) ? await this.closeRun('stopped') : null;
+		const reset = await this.uncheckChecklist(file, block);
+		if (stopped) this.announceFinish(stopped);
+		if (reset) this.notifyReset(`"${reset.name}": checklist reset`, reset);
+		return true;
 	}
 
 	private startSession(file: TFile, block: ChecklistBlock, startIndex: number) {
 		const title = file.basename;
 		const startedAt = this.now();
 		this.activeSession = {
-			filePath: file.path,
+			file,
 			blockStartLine: block.startLine,
 			startTime: startedAt,
 			lastEventTime: startedAt,
@@ -520,13 +714,13 @@ export class SessionManager {
 	// the title avoids resolving to the wrong note if another note elsewhere
 	// in the vault happens to share the same basename.
 	private sourceLinkTarget(session: ActiveSession): string {
-		return session.filePath.replace(/\.md$/, '');
+		return session.file.path.replace(/\.md$/, '');
 	}
 
 	// With updateSummaryEachStep on, refreshes the summary (body block and the
 	// five summary properties) from every step checked off so far. Returns the
 	// content unchanged when the setting is off, so the summary is then written
-	// only by finishSession.
+	// only by closeRun.
 	private withStepSummary(content: string, results: readonly TimedResult[]): string {
 		if (!this.settings.updateSummaryEachStep) return content;
 		return applySummary(content, buildSummary(results));
@@ -561,7 +755,7 @@ export class SessionManager {
 				// Every key is declared here, so the Properties panel has the same shape from
 				// the first line on, and a note left by a crash or abandoned run reads as
 				// "running" rather than missing fields. `end` and `status` stay empty/running
-				// until finishSession. The summary keys are empty here and filled by the first
+				// until closeRun. The summary keys are empty here and filled by the first
 				// step's write (when updateSummaryEachStep is on). `source` is a quoted wikilink
 				// so Dataview can link it.
 				const source = yamlQuoted(`[[${this.sourceLinkTarget(session)}]]`);
@@ -602,35 +796,23 @@ export class SessionManager {
 		}
 	}
 
-	private async finishSession(
-		reason: 'completed' | 'stopped',
-		sourceFile?: TFile,
-		sourceBlock?: ChecklistBlock,
-		// True only for the incidental stop inside handleItemChecked's
-		// auto-switch branch: there, "finishing" the old session is a side
-		// effect of the user starting a *new* checklist, not something they
-		// asked to see — auto-opening the old session's note there would yank
-		// them away from the checklist they just started checking off. A real
-		// user-initiated stop (stopActiveSession) leaves this false, since
-		// seeing the result *is* what they asked for.
-		{ suppressAutoOpen = false }: { suppressAutoOpen?: boolean } = {},
-	) {
+	// Ends the run in progress and writes its final totals to the run note.
+	// Says nothing yet: the caller announces it with announceFinish, after a
+	// reset if there is one.
+	private async closeRun(reason: 'completed' | 'stopped'): Promise<FinishedRun | null> {
 		const session = this.activeSession;
-		if (!session) return;
+		if (!session) return null;
 		this.activeSession = null;
 		this.onStatusChange();
 
 		const outputFile = session.outputFile;
 		let totalMs = 0;
-		let suffix = '';
-		// Stringified inside the catch (matching resetChecklistBlock's pattern
-		// below) rather than storing the raw `unknown` error — narrowing an
+		// Stringified inside the catch rather than storing the raw `unknown` error — narrowing an
 		// `unknown` variable with a later truthy check turns it into a bare
 		// `{}` for the type checker, which no-base-to-string then flags as
 		// unsafe to String().
-		let footerErrorMessage: string | null = null;
+		let writeError: string | null = null;
 		if (outputFile) {
-			suffix = reason === 'stopped' ? ' (stopped early)' : '';
 			const summary = buildSummary(session.results);
 			totalMs = summary.totalMs;
 			try {
@@ -640,7 +822,7 @@ export class SessionManager {
 					// reason itself: `completed`, or `stopped` (manual stop or auto-switch).
 					//
 					// `end` uses lastEventTime (the last check-off), not this.now() (the moment
-					// finishSession itself runs). For a natural completion those are the same instant,
+					// closeRun itself runs). For a natural completion those are the same instant,
 					// but for a manual stop there can be an idle gap before the stop. `pausedMs` is
 					// subtracted so paused spans don't inflate it: item durations already exclude
 					// pause time, so `total` does too, and `end` has to match. Together that keeps
@@ -656,32 +838,33 @@ export class SessionManager {
 					]);
 				});
 			} catch (err) {
-				footerErrorMessage = String(err);
+				writeError = String(err);
 			}
 		}
 
-		// Reset (when applicable) before the finish notice below, since that
-		// notice may itself navigate a leaf (autoOpenOutputNote) — the reset
-		// write needs the source note's live editor still discoverable via
-		// EditorAccess.getOpenEditor, which a navigation away from it could
-		// otherwise race. Only a natural finish (last item checked) resets
-		// the checklist — a manual stop means the run was intentionally left
-		// incomplete, so the checklist is left as-is rather than blanking out
-		// real progress. Runs even when nothing was ever timed (e.g. the
-		// start item is also the block's last item), since that's still a
-		// completed run.
-		if (reason === 'completed' && this.settings.resetOnCompletion && sourceFile && sourceBlock) {
-			await this.resetChecklistBlock(sourceFile, sourceBlock);
-		}
+		return { session, reason, totalMs, writeError };
+	}
 
+	private announceFinish(
+		{ session, reason, totalMs, writeError }: FinishedRun,
+		// True only for the incidental stop inside handleItemChecked's
+		// auto-switch branch: there, "finishing" the old run is a side effect of
+		// the user starting a *new* checklist, not something they asked to see —
+		// auto-opening the old run's note there would yank them away from the
+		// checklist they just started checking off. A stop or reset by hand
+		// leaves this false, since the times are then the result they asked for.
+		{ suppressAutoOpen = false }: { suppressAutoOpen?: boolean } = {},
+	) {
+		const outputFile = session.outputFile;
 		if (!outputFile) {
 			this.notify('Checklist timer: stopped (no items timed).');
-		} else if (footerErrorMessage !== null) {
+		} else if (writeError !== null) {
 			this.notify(
-				`Checklist timer: failed to write total to ${session.outputPath} (${footerErrorMessage})`,
+				`Checklist timer: failed to write total to ${session.outputPath} (${writeError})`,
 				{ outputFile },
 			);
 		} else {
+			const suffix = reason === 'stopped' ? ' (stopped early)' : '';
 			this.notify(
 				`✅ "${session.title}" finished in ${formatDuration(totalMs)}${suffix} — click to open results`,
 				{
@@ -694,23 +877,104 @@ export class SessionManager {
 		}
 	}
 
-	private async resetChecklistBlock(file: TFile, block: ChecklistBlock) {
+	private checklistAt(content: string, startLine: number): ChecklistBlock | null {
+		return this.checklistsIn(content).find(({ block }) => block.startLine === startLine)?.block ?? null;
+	}
+
+	private nameAt(file: TFile, content: string, startLine: number): string {
+		const checklists = this.checklistsIn(content);
+		const listNames = resolveListNames(checklists.map(({ tagLine }) => tagLine));
+		const position = checklists.findIndex(({ block }) => block.startLine === startLine);
+		return checklistName(file.basename, listNames[position] ?? '');
+	}
+
+	// The reset itself: unchecks every step of `expected`, if the note still
+	// has that checklist there. Returns null when nothing was unchecked.
+	private async uncheckChecklist(
+		file: TFile,
+		expected: ChecklistBlock,
+	): Promise<Reset | null> {
+		const texts = expected.items.map((item) => item.text);
+		let found: ChecklistBlock | null = null as ChecklistBlock | null;
+		let checkedLines: string[] = [];
+		let name = file.basename;
 		try {
-			await this.writeNoteContent(file, (current) => uncheckBlock(current, block));
-			// Record the reset as this block's state straight away. Otherwise the
-			// cache still says "all checked" until the write's own editor or
-			// vault event arrives, and a tick before then (quick in the
-			// checklist sidebar) is compared against that and missed.
-			this.blockStateCache.set(
-				this.blockKey(file, block),
-				block.items.map((item) => ({ checked: false, text: item.text })),
-			);
+			await this.writeNoteContent(file, (current) => {
+				const block = this.checklistAt(current, expected.startLine);
+				if (!block || !sameTexts(block, texts)) return null;
+				found = block;
+				name = this.nameAt(file, current, expected.startLine);
+				if (!block.items.some((item) => item.checked)) return null;
+				const lines = current.split('\n');
+				checkedLines = block.items.map((item) => lines[item.line] ?? '');
+				return uncheckBlock(current, block);
+			});
 		} catch (err) {
-			this.notify(`Checklist timer: failed to reset checklist in ${file.path} (${String(err)})`);
+			this.notifyResetFailure(file, err);
+			return null;
+		}
+		if (!found) {
+			this.notify(`Checklist timer: "${file.basename}" changed in the note, so its checklist wasn't reset.`);
+			return null;
+		}
+		// Record the reset as the baseline straight away. Otherwise that still
+		// says "all checked" until the write's own editor or vault event arrives,
+		// and a tick before then (quick in the checklist sidebar) is compared
+		// against that and missed.
+		const state = this.recordSteps(file, {
+			...found,
+			items: found.items.map((item) => ({ ...item, checked: false })),
+		});
+		if (checkedLines.length === 0) return null;
+		state.resetFrom = found.items.map((item) => item.checked);
+		return {
+			name,
+			undo: () => this.enqueue(() => this.undoReset(file, expected.startLine, texts, checkedLines)),
+		};
+	}
+
+	// Puts the check marks a reset removed back, unless the checklist was used
+	// or edited since. A run the reset stopped stays stopped.
+	private async undoReset(file: TFile, startLine: number, texts: string[], checkedLines: string[]) {
+		let before: ChecklistBlock | null = null as ChecklistBlock | null;
+		let restored = false;
+		try {
+			await this.writeNoteContent(file, (current) => {
+				const block = this.checklistAt(current, startLine);
+				if (!block || !sameTexts(block, texts)) return null;
+				if (block.items.some((item) => item.checked) || this.isRunOn(file, startLine)) return null;
+				before = block;
+				const lines = current.split('\n');
+				block.items.forEach((item, index) => {
+					lines[item.line] = checkedLines[index] ?? '';
+				});
+				const next = lines.join('\n');
+				const checked = this.checklistAt(next, startLine);
+				// Recorded before the write, which can fire editor-change
+				// synchronously: the restored marks are not check-offs.
+				if (checked) this.recordSteps(file, checked);
+				restored = true;
+				return next;
+			});
+		} catch (err) {
+			if (before) this.recordSteps(file, before);
+			this.notify(`Checklist timer: failed to undo the reset in ${file.path} (${String(err)})`);
+			return;
+		}
+		if (!restored) {
+			this.notify(`Checklist timer: "${file.basename}" moved or changed since the reset, so it can't be undone.`);
 		}
 	}
 
-	// Shared write path for both the output note (appendItem/finishSession)
+	private notifyReset(message: string, { undo }: Reset) {
+		this.notify(message, { undo, durationMs: RESET_NOTICE_DURATION_MS });
+	}
+
+	private notifyResetFailure(file: TFile, err: unknown) {
+		this.notify(`Checklist timer: failed to reset checklist in ${file.path} (${String(err)})`);
+	}
+
+	// Shared write path for both the output note (appendItem/closeRun)
 	// and resetting the source checklist. When the target note is open in an
 	// editor, mutate *that* buffer directly instead of writing to disk out
 	// from under it — see the EditorAccess doc comment in timer-port.ts for
