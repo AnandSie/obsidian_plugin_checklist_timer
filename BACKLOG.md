@@ -85,9 +85,9 @@ Raised alongside the mid-run-edit safety net (PR for
 
 `processBlock` (session-manager.ts) detects a check-off purely positionally: it
 re-parses the whole note on every event and compares each slot's checked-boolean
-to the previous parse, cached in `blockStates` keyed by `path#firstItemLine`.
-Item N is "newly checked" iff slot N went `false → true`. Nothing is matched by
-item identity.
+to the previous parse, kept in `blockStates` per note and per checklist, which
+follows a checklist that moves to another line. Item N is "newly checked" iff
+slot N went `false → true`. Nothing is matched by item identity.
 
 The safety net that shipped only _contains_ the failure mode: when item text at
 a shared slot changes (an insert/delete/rename that shifted the list), it skips
@@ -96,10 +96,10 @@ timing. It does **not** make mid-run edits work — the edit is simply not timed
 and these cases are still unhandled:
 
 - **Edits above the block / block splits.** Inserting or deleting lines above
-  the `#timed` tag moves `block.startLine`, so the stored state and
-  `isSameBlock` stop matching and the session detaches. A
-  blank/paragraph/indented line mid-list splits the block; only the tagged top
-  half stays timed.
+  the `#timed` tag moves `block.startLine`, so `isSameBlock` stops matching and
+  the session detaches (the stored state does follow the list, so the session
+  could too). A blank/paragraph/indented line mid-list splits the block; only
+  the tagged top half stays timed.
 - **Deleting or moving the start item itself mid-run.** The safety net updates
   `session.items` and recomputes `session.startIndex` on a shift, but if the
   in-progress item slides up to become the new index-0 start item, checking it
@@ -108,6 +108,9 @@ and these cases are still unhandled:
   Proper handling needs identity-based start-item tracking (point 2 below).
 - **A genuine check-off in the same editor event as a structural edit** is
   swallowed by the safety net (the user has to re-tick).
+- **Two checklists in one note with the same step texts.** Deleting the upper
+  one moves the lower one onto its line, and its check marks then read as
+  check-offs.
 - **A block whose items all share identical text.** An insertion preserves the
   common prefix, so the text comparison sees no shift. Degenerate; noted only
   for completeness (identical text is already indistinguishable downstream).
