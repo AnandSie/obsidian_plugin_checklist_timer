@@ -6,9 +6,9 @@ Read before touching check-off detection (`processBlock`) or any note write
 ## Known issues / possible bugs (unconfirmed)
 
 - **Editing text _above_ a running checklist, or splitting its block, detaches
-  the session.** The block is identified by `path#firstItemLine` (`blockKey`)
-  and `isSameBlock` compares `session.blockStartLine` to the freshly-parsed
-  line. Inserting/deleting lines above the `#timed` tag shifts that line, so
+  the session.** The block is identified by its note and first item's line and
+  `isSameBlock` compares `session.blockStartLine` to the freshly-parsed line.
+  Inserting/deleting lines above the `#timed` tag shifts that line, so
   subsequent check-offs read as a _different_ block — "not tracked" notices, or
   checking the start item auto-switches and stops the run. A blank/paragraph/
   indented line dropped mid-list splits the one block in two (only the top half
@@ -21,23 +21,31 @@ Read before touching check-off detection (`processBlock`) or any note write
 - **Cmd+Z after a finished run started a new run.** Undoing the automatic reset
   in the editor checks every step in one event, which read as check-offs: a run
   started and finished on the spot, and the list was reset again, so the undo
-  never stuck. Fix: several steps checked at once right after a reset are taken
-  as the new baseline, not as check-offs. A reset that only removed one check
-  mark can't be told apart from a tick and still counts as one.
+  never stuck. Fix: several steps checked at once that bring back what the last
+  reset unchecked are taken as the new baseline, not as check-offs. The cost:
+  another plugin checking the whole list in one go after a reset looks the same
+  and isn't counted. A reset that only removed one check mark can't be told
+  apart from a tick and still counts as one.
+- **Renaming a note mid-run lost the run.** What was known about a checklist was
+  stored by the note's path, so after a rename the run no longer matched its
+  checklist. Fix: it is stored by the note itself.
+- **A checklist moving back to an old line replayed its check-offs.** State was
+  kept for every line a checklist had ever been on. Fix: it is dropped as soon
+  as the checklist is somewhere else.
 - **The first tick in a note after a restart was missed.** The first change seen
   in a note became its baseline, tick included. Fix: a note's state is recorded
   when it opens.
 
 - **A tick right after a run reset its checklist was missed.** The reset wrote
-  the unchecked list, but `blockStateCache` still held "all checked" until the
+  the unchecked list, but `blockStates` still held "all checked" until the
   write's own editor or vault event came back. A tick in between (easy from the
   checklist sidebar) was diffed against "all checked", so the start step read as
-  unchanged and no run started. Fix: `resetChecklistBlock` records the unchecked
+  unchanged and no run started. Fix: `uncheckChecklist` records the unchecked
   state in the cache as soon as it has written.
 - **Quick ticks in the checklist sidebar overwrote each other.** Each
   `toggleStep` reads the note and writes it back; two overlapping ticks read the
   same content and the second write dropped the first tick. Fix: sidebar ticks
-  run one at a time (`toggleQueue`). The sidebar also showed a tick only after
+  run one at a time (`actionQueue`). The sidebar also showed a tick only after
   Obsidian re-indexed the note, and redrew a note open in a pane from its saved
   file, which could briefly undo a tick still unsaved in the editor; it now
   shows the tick at once and reads open notes from their editor.
@@ -45,18 +53,18 @@ Read before touching check-off detection (`processBlock`) or any note write
 - **Inserting/deleting a checklist item mid-run recorded phantom timings.**
   Check-off detection in `processBlock` (session-manager.ts) was a purely
   positional diff: slot N is "newly checked" iff its checked-boolean went
-  `false → true` since the previous parse, compared against `blockStateCache`.
-  That assumes the list is stable. Inserting, deleting, or renaming an item
-  anywhere above the first unchecked box shifts every slot below it, and the
-  diff then misreads the shift as a check-off — appending a bogus
-  `- HH:MM:SS - <item>` line to the output note and resetting the in-progress
-  item's clock (`lastEventTime`), so the real current item lost its accrued
-  time. (A premature `finishSession` / `resetOnCompletion` from this is _not_
-  reachable: the last slot always holds the still-unchecked last item, so it
-  never flips `false → true` by a shift alone — only a genuine check-off of the
-  last item finishes a run.) Safe cases that had to stay safe: appending items
-  at the end, deleting trailing/unchecked items, deleting the current item.
-  - **Fix**: `blockStateCache` now stores `{ checked, text }[]` instead of
+  `false → true` since the previous parse, compared against `blockStates`. That
+  assumes the list is stable. Inserting, deleting, or renaming an item anywhere
+  above the first unchecked box shifts every slot below it, and the diff then
+  misreads the shift as a check-off — appending a bogus `- HH:MM:SS - <item>`
+  line to the output note and resetting the in-progress item's clock
+  (`lastEventTime`), so the real current item lost its accrued time. (A
+  premature `closeRun` / `resetOnCompletion` from this is _not_ reachable: the
+  last slot always holds the still-unchecked last item, so it never flips
+  `false → true` by a shift alone — only a genuine check-off of the last item
+  finishes a run.) Safe cases that had to stay safe: appending items at the end,
+  deleting trailing/unchecked items, deleting the current item.
+  - **Fix**: `blockStates` now stores `{ checked, text }[]` instead of
     `boolean[]`. Before running the diff, `processBlock` compares item _text_ at
     each shared slot; if any differs, the list moved under us, so it
     re-baselines the cache (already done) and **skips detection for that event**
@@ -69,19 +77,19 @@ Read before touching check-off detection (`processBlock`) or any note write
     `SessionManager — checklist edited mid-run` in session-manager.test.ts.
 
 - **A note the plugin writes to could lose data if it's also open in an
-  editor.** Originally flagged for the output note: `appendItem`/
-  `finishSession` wrote via `vault.append()`/`vault.modify()` (a direct disk
-  write) on every check-off, and if that note was _also_ open in a pane,
-  Obsidian's editor held its own in-memory copy that could later save back to
-  disk and silently clobber the plugin's direct writes (editor buffer stale
-  relative to the out-of-band write). The `resetOnCompletion` feature (see
-  Interaction model above) added a second, higher-probability instance of the
-  same bug class on the _source_ checklist note, which is essentially guaranteed
-  to be open in an editor at reset time. Mirrors a related bug that _was_
-  confirmed and fixed earlier (see git log around 2026-08-22): checking off
-  items via the Checklist plugin's sidebar/Reading View writes to the checklist
-  note directly too, bypassing any open editor — fixed then by also listening to
-  `vault.on('modify')` instead of relying solely on `editor-change`.
+  editor.** Originally flagged for the output note: `appendItem`/ `closeRun`
+  wrote via `vault.append()`/`vault.modify()` (a direct disk write) on every
+  check-off, and if that note was _also_ open in a pane, Obsidian's editor held
+  its own in-memory copy that could later save back to disk and silently clobber
+  the plugin's direct writes (editor buffer stale relative to the out-of-band
+  write). The `resetOnCompletion` feature (see Interaction model above) added a
+  second, higher-probability instance of the same bug class on the _source_
+  checklist note, which is essentially guaranteed to be open in an editor at
+  reset time. Mirrors a related bug that _was_ confirmed and fixed earlier (see
+  git log around 2026-08-22): checking off items via the Checklist plugin's
+  sidebar/Reading View writes to the checklist note directly too, bypassing any
+  open editor — fixed then by also listening to `vault.on('modify')` instead of
+  relying solely on `editor-change`.
   - **Fix**: both write paths now go through a single
     `SessionManager.writeNoteContent()` helper (session-manager.ts) that checks
     — via a new `EditorAccess` port (timer-port.ts) implemented in main.ts with

@@ -2409,6 +2409,79 @@ describe('SessionManager — reset, automatic and by hand', () => {
 		assert.equal(vault.disk.get('Renamed.md'), '#timed\n- [ ] Start\n- [ ] Two\n');
 	});
 
+	it('times the first tick in the editor after the note was renamed mid-run', async () => {
+		const { manager, file, editor } = openNote('#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.toggleStep(file, 1, 'Start');
+		(file as unknown as { path: string }).path = 'Renamed.md';
+		clock.advance(5_000);
+		editor.setValue('#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+		await settle();
+		assert.match(vault.findContent('Note timing') ?? '', /- 00:00:05 - Two/);
+	});
+
+	for (const tag of ['#timed', '#checklist']) {
+		it(`does not reset again when Cmd+Z goes past a later tick to the reset (${tag})`, async () => {
+			const { manager, file, editor } = openNote(`${tag}\n- [x] A\n- [x] B\n- [ ] C\n`);
+			await manager.toggleStep(file, 3, 'C');
+			await settle();
+			editor.setValue(`${tag}\n- [ ] A\n- [x] B\n- [ ] C\n`);
+			await settle();
+			editor.setValue(`${tag}\n- [ ] A\n- [ ] B\n- [ ] C\n`);
+			await settle();
+			editor.setValue(`${tag}\n- [x] A\n- [x] B\n- [x] C\n`);
+			await settle();
+			assert.equal(editor.getValue(), `${tag}\n- [x] A\n- [x] B\n- [x] C\n`);
+			assert.equal(vault.files.size, 0, 'no run note');
+		});
+	}
+
+	it('does not read Cmd+Z as a run when it also takes back the last tick', async () => {
+		const { manager, file, editor, notices } = openNote('#timed\n- [x] A\n- [x] B\n- [ ] C\n');
+		await manager.toggleStep(file, 3, 'C');
+		await settle();
+		editor.setValue('#timed\n- [x] A\n- [x] B\n- [ ] C\n');
+		await settle();
+		assert.equal(manager.hasActiveSession(), false);
+		assert.equal(notices.length, 1);
+	});
+
+	it('still counts several check-offs in one change after a reset', async () => {
+		const { manager, file, editor } = openNote('#timed\n- [x] A\n- [x] B\n- [x] C\n- [ ] D\n');
+		await manager.toggleStep(file, 4, 'D');
+		await settle();
+		editor.setValue('#timed\n- [x] A\n- [x] B\n- [ ] C\n- [ ] D\n');
+		await settle();
+		assert.equal(manager.hasActiveSession(), true);
+	});
+
+	it('does not reset when a finished checklist moves back to a line it was on before', async () => {
+		const { manager, file, editor, undo } = openNote('#checklist\n- [x] A\n- [ ] B\n');
+		editor.setValue('\n#checklist\n- [x] A\n- [ ] B\n');
+		await manager.toggleStep(file, 3, 'B');
+		await settle();
+		await undo();
+		editor.setValue('#checklist\n- [x] A\n- [x] B\n');
+		await settle();
+		assert.equal(editor.getValue(), '#checklist\n- [x] A\n- [x] B\n');
+	});
+
+	it('completes the run when only a step before the start is still unchecked', async () => {
+		const { manager, file } = openNote('#timed\n- [ ] Pre\n- [ ] #start Go\n- [ ] Two\n- [x] Three\n');
+		await manager.toggleStep(file, 2, '#start Go');
+		clock.advance(1_000);
+		await manager.toggleStep(file, 3, 'Two');
+		await settle();
+		assert.equal(manager.hasActiveSession(), false);
+	});
+
+	it('counts the first tick in the editor once the note was recorded on opening', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Note.md');
+		manager.seedBlockState(file, '#timed\n- [ ] Start\n- [ ] Two\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n');
+		assert.ok(notices.includes('▶️ "Note" started'));
+	});
+
 	it('only notifies when there is no run to reset', async () => {
 		const { manager, notices } = makeManager(vault, clock);
 		await manager.resetActiveChecklist();

@@ -70,8 +70,8 @@ mechanism should feel familiar rather than inventing something new.
   are silently-in-effect but explicitly _not_ tracked, and the plugin says so
   via a notice on every check-off attempt while blocked, not just the first, so
   this can't fail silently.
-- A session ends either when the last item in the checklist is checked, or via a
-  manual stop action in the UI.
+- A session ends when the last item in the checklist is checked, by a manual
+  stop or a reset, or when another checklist is started.
 - A running session can be **paused** and **resumed** — for stepping away
   mid-run without that gap being charged to the in-progress item. Three ways in:
   the Pause/Resume commands (bindable to a hotkey or a Commander button), the
@@ -96,7 +96,7 @@ mechanism should feel familiar rather than inventing something new.
   currently-accumulating item is affected; already-recorded items and the finish
   `Total` (summed from those records) never see the pause. The `end` frontmatter
   property is kept in step: `applyPauseOffset` also accumulates each resolved
-  pause into `session.pausedMs`, which `finishSession` subtracts from
+  pause into `session.pausedMs`, which ending the run subtracts from
   `lastEventTime` when writing `end`, so the `end - start == total` invariant
   the output-format section relies on holds across pauses too. The status bar
   (`showActiveTaskTimer`) freezes its elapsed readout, swaps ⏱ for ⏸ (and the
@@ -126,8 +126,10 @@ mechanism should feel familiar rather than inventing something new.
   few seconds. Undo brings back the check marks, not the run, and refuses when
   the checklist was used or edited since. There is no command for a whole note:
   the Checklist Reset plugin has one, and the sidebar covers the rest.
-- A run also completes when every step is checked though the last one was
-  already checked before the run started; it would otherwise never end.
+- A run also completes when no step after the start step is left, though the
+  last one was already checked before its turn; it would otherwise never end.
+- When a run completes, its finish notice stands in for the reset notice, so
+  that reset has no Undo button: the run's times are safe in its note.
 - Because the start item is unambiguous (tagged, or first-by-default), there's
   no "checked an item without starting" edge case to handle in v1.
 - Nested/indented checklist items (parent items that would need their own
@@ -237,10 +239,10 @@ rather than batching everything until the end:
   looking exactly like an abandoned one. `end` is set from
   `session.lastEventTime` (the last check-off) minus `session.pausedMs` (total
   time spent paused — see the pause/resume bullet under "Interaction model"),
-  not the instant `finishSession` itself runs — for a natural completion with no
-  pauses the first two collapse to the same instant, but a manual stop can have
-  an arbitrary idle gap between the last check-off and pressing stop, and any
-  pause adds time that `total` (a sum of pause-excluding item durations) doesn't
+  not the instant the run is ended — for a natural completion with no pauses the
+  first two collapse to the same instant, but a manual stop can have an
+  arbitrary idle gap between the last check-off and pressing stop, and any pause
+  adds time that `total` (a sum of pause-excluding item durations) doesn't
   count. Subtracting both keeps `end - start` always equal to `total`, which a
   Dataview query computing session length from these properties would otherwise
   get wrong. Timestamps use UTC (`formatTimestamp`, utils/format.ts) rather than

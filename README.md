@@ -37,12 +37,12 @@ simply not timed:
 ```
 
 A run ends when the last item is checked off, or you stop it manually from the
-checklist sidebar or with the "Stop active timer" command. The timing note is
-written incrementally as you go, so even an abandoned checklist keeps whatever
-was already timed. A summary sorted by duration (slowest first), with the total,
-sits above the step list so the bottleneck is easy to spot. It is kept up to
-date after every step (see "Update summary after each step" under Settings), so
-an abandoned checklist has it too.
+checklist sidebar or with the "Stop active timer" command, or reset its
+checklist. The timing note is written incrementally as you go, so even an
+abandoned checklist keeps whatever was already timed. A summary sorted by
+duration (slowest first), with the total, sits above the step list so the
+bottleneck is easy to spot. It is kept up to date after every step (see "Update
+summary after each step" under Settings), so an abandoned checklist has it too.
 
 If you need to step away mid-run, pause the timer: click the timer in the status
 bar (`⏱ Step: 00:04:12 – ⏸`), or run the "Pause active timer" command. Time
@@ -133,14 +133,14 @@ title pointing at Reading view; it's left out here.
 Each run note has frontmatter properties that Dataview can query directly, with
 no DataviewJS needed:
 
-| Property                           | Meaning                                                                                                              |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `start`, `end`                     | When the run started, and when its last step was checked off (UTC)                                                   |
-| `status`                           | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, or another checklist was started) |
-| `source`                           | Link to the checklist note that was timed                                                                            |
-| `total`, `longest`                 | Total run time, and the slowest step's time, as `HH:MM:SS`                                                           |
-| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries                       |
-| `longest_item`                     | Text of the slowest step (on a tie, the one checked off first)                                                       |
+| Property                           | Meaning                                                                                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`, `end`                     | When the run started, and when its last step was checked off (UTC)                                                                       |
+| `status`                           | `running` while the run is going; then `completed`, or `stopped` (stopped by hand, by a reset, or because another checklist was started) |
+| `source`                           | Link to the checklist note that was timed                                                                                                |
+| `total`, `longest`                 | Total run time, and the slowest step's time, as `HH:MM:SS`                                                                               |
+| `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries                                           |
+| `longest_item`                     | Text of the slowest step (on a tie, the one checked off first)                                                                           |
 
 A note still at `status: running` from an earlier day is an abandoned run:
 Obsidian was closed or crashed while it was going. Those runs never finish, so

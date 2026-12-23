@@ -3,11 +3,16 @@ import assert from 'node:assert/strict';
 import {
 	findChecklists,
 	parseChecklistBlocks,
-	findTimedBlocks,
 	resolveStartIndex,
 	toggleStep,
 	uncheckBlock,
 } from './checklist';
+
+function findTimedBlocks(content: string, timedTag: string) {
+	return findChecklists(content, '#checklist', timedTag)
+		.filter(({ timed }) => timed)
+		.map(({ block }) => block);
+}
 
 describe('parseChecklistBlocks', () => {
 	it('groups contiguous top-level checkbox lines into a block', () => {
@@ -51,7 +56,7 @@ describe('parseChecklistBlocks', () => {
 	});
 });
 
-describe('findTimedBlocks', () => {
+describe('findChecklists: timed checklists', () => {
 	it('picks up a block whose preceding line contains the tag', () => {
 		const content = '#timed\n- [ ] Start\n- [ ] Next\n';
 		const timed = findTimedBlocks(content, '#timed');

@@ -66,7 +66,7 @@ make the output note auto-open on every checked item, or on a blocked-session
 notice — exactly the "disruptive" behavior the code explicitly says to avoid.
 
 **Suggested fix (not applied):** a dedicated finish-only callback (e.g.
-`onSessionFinished(file, opts)`) fired only from `finishSession`, separate from
+`onSessionFinished(file, opts)`) fired only from `announceFinish`, separate from
 the generic `Notifier`, making the misuse structurally impossible instead of
 convention-dependent.
 
@@ -85,9 +85,9 @@ Raised alongside the mid-run-edit safety net (PR for
 
 `processBlock` (session-manager.ts) detects a check-off purely positionally: it
 re-parses the whole note on every event and compares each slot's checked-boolean
-to the previous parse, cached in `blockStateCache` keyed by
-`path#firstItemLine`. Item N is "newly checked" iff slot N went `false → true`.
-Nothing is matched by item identity.
+to the previous parse, cached in `blockStates` keyed by `path#firstItemLine`.
+Item N is "newly checked" iff slot N went `false → true`. Nothing is matched by
+item identity.
 
 The safety net that shipped only _contains_ the failure mode: when item text at
 a shared slot changes (an insert/delete/rename that shifted the list), it skips
@@ -96,9 +96,10 @@ timing. It does **not** make mid-run edits work — the edit is simply not timed
 and these cases are still unhandled:
 
 - **Edits above the block / block splits.** Inserting or deleting lines above
-  the `#timed` tag moves `block.startLine`, so `blockKey` and `isSameBlock` stop
-  matching and the session detaches. A blank/paragraph/indented line mid-list
-  splits the block; only the tagged top half stays timed.
+  the `#timed` tag moves `block.startLine`, so the stored state and
+  `isSameBlock` stop matching and the session detaches. A
+  blank/paragraph/indented line mid-list splits the block; only the tagged top
+  half stays timed.
 - **Deleting or moving the start item itself mid-run.** The safety net updates
   `session.items` and recomputes `session.startIndex` on a shift, but if the
   in-progress item slides up to become the new index-0 start item, checking it
