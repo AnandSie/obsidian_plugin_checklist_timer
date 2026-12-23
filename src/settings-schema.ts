@@ -35,11 +35,11 @@ export interface ChecklistTimerSettings {
 	outputFolder: string;
 	// Supports {{date}}, {{title}} and {{list}} placeholders (see renderFilename).
 	filenameTemplate: string;
-	// When true (default), a session that finishes naturally (its last item
-	// gets checked) also unchecks every item in the checklist, so a recurring
-	// process (e.g. a weekly review template) is ready to run again next time
-	// without manual cleanup. Does not apply to a manual stop — an
-	// intentionally incomplete run leaves the checklist as-is.
+	// When true (default), a finished checklist, timed or not, has every item
+	// unchecked, so a recurring process (e.g. a weekly review template) is
+	// ready to use again without manual cleanup. Finished means every item is
+	// checked, or a timed run reached its last item. A manual stop doesn't
+	// count — an intentionally incomplete run leaves the checklist as-is.
 	resetOnCompletion: boolean;
 	// Show the currently timed item and its elapsed time in the status bar.
 	// Default on — it's the plugin's main "yes, it's working" signal.
