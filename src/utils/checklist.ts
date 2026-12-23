@@ -91,6 +91,8 @@ export function uncheckBlock(content: string, block: ChecklistBlock): string {
 export interface FoundChecklist {
 	block: ChecklistBlock;
 	timed: boolean;
+	// The line directly above the list, which holds its tag and maybe its name.
+	tagLine: string;
 }
 
 // Every checklist in a note: a block whose line directly above carries the
@@ -107,10 +109,11 @@ export function findChecklists(
 	const timedNeedle = timedTag.toLowerCase();
 	const found: FoundChecklist[] = [];
 	for (const block of parseChecklistBlocks(content)) {
-		const above = lines[block.startLine - 1]?.toLowerCase();
-		if (above === undefined) continue;
+		const tagLine = lines[block.startLine - 1];
+		if (tagLine === undefined) continue;
+		const above = tagLine.toLowerCase();
 		const timed = above.includes(timedNeedle);
-		if (timed || above.includes(checklistNeedle)) found.push({ block, timed });
+		if (timed || above.includes(checklistNeedle)) found.push({ block, timed, tagLine });
 	}
 	return found;
 }
