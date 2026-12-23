@@ -25,13 +25,14 @@ Read before touching check-off detection (`processBlock`) or any note write
   reset unchecked are taken as the new baseline, not as check-offs. The cost:
   another plugin checking the whole list in one go after a reset looks the same
   and isn't counted. A reset that only removed one check mark can't be told
-  apart from a tick and still counts as one.
+  apart from a tick and still counts as one. Only the last reset is remembered,
+  so undoing back past two resets resets the checklist again.
 - **Renaming a note mid-run lost the run.** What was known about a checklist was
   stored by the note's path, so after a rename the run no longer matched its
   checklist. Fix: it is stored by the note itself.
 - **A checklist moving back to an old line replayed its check-offs.** State was
-  kept for every line a checklist had ever been on. Fix: it is dropped as soon
-  as the checklist is somewhere else.
+  kept for every line a checklist had ever been on. Fix: the state moves along
+  with the checklist.
 - **The first tick in a note after a restart was missed.** The first change seen
   in a note became its baseline, tick included. Fix: a note's state is recorded
   when it opens.

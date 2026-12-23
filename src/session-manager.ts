@@ -134,9 +134,11 @@ export interface ActiveRun {
 // reset the list right away again. An undo brings back what the reset
 // unchecked, except perhaps the step ticked just before, which the editor can
 // undo in the same go. A late event with the note's content from before the
-// reset looks the same, and is no check-off either.
-function undoesReset({ steps, resetFrom }: BlockState): boolean {
+// reset looks the same, and is no check-off either. The reset left every step
+// unchecked, so with any step checked just before, these are check-offs.
+function undoesReset(before: BlockState['steps'], { steps, resetFrom }: BlockState): boolean {
 	if (!resetFrom || resetFrom.length !== steps.length) return false;
+	if (before.some((step) => step.checked)) return false;
 	if (steps.some((step, i) => step.checked && !resetFrom[i])) return false;
 	return steps.filter((step, i) => !step.checked && resetFrom[i]).length <= 1;
 }
@@ -290,16 +292,35 @@ export class SessionManager {
 
 	async handleFileContent(file: TFile, content: string) {
 		const checklists = this.checklistsIn(content);
-		// Forget checklists that moved to another line. Otherwise one that later
-		// moves back is compared with how it looked long ago, and steps checked
-		// since then read as check-offs.
-		const states = this.statesOf(file);
-		for (const line of [...states.keys()]) {
-			if (!checklists.some(({ block }) => block.startLine === line)) states.delete(line);
-		}
+		this.followMoves(file, checklists);
 		for (const checklist of checklists) {
 			await this.processBlock(file, checklist);
 		}
+	}
+
+	// Lines each checklist's state up with where the checklist is now: a list
+	// that moved (a line added above it) keeps its state, and state for a line
+	// nothing is on any more goes. Left behind, it would be compared with a list
+	// that gets there later, and steps checked since would read as check-offs.
+	private followMoves(file: TFile, checklists: FoundChecklist[]) {
+		const old = new Map(this.statesOf(file));
+		const states = new Map<number, BlockState>();
+		const claim = (matches: (block: ChecklistBlock, state: BlockState, line: number) => boolean) => {
+			for (const { block } of checklists) {
+				if (states.has(block.startLine)) continue;
+				const found = [...old].find(([line, state]) => matches(block, state, line));
+				if (!found) continue;
+				old.delete(found[0]);
+				states.set(block.startLine, found[1]);
+			}
+		};
+		const sameSteps = (block: ChecklistBlock, state: BlockState) =>
+			sameTexts(block, state.steps.map((step) => step.text));
+		claim((block, state, line) => line === block.startLine && sameSteps(block, state));
+		claim(sameSteps);
+		// Same place, but its steps were edited.
+		claim((block, _state, line) => line === block.startLine);
+		this.blockStates.set(file, states);
 	}
 
 	private checklistsIn(content: string): FoundChecklist[] {
@@ -410,7 +431,7 @@ export class SessionManager {
 
 		if (newlyChecked.length === 0) return;
 
-		if (newlyChecked.length > 1 && undoesReset(state)) return;
+		if (newlyChecked.length > 1 && undoesReset(previousState, state)) return;
 
 		let finished: FinishedRun | null = null;
 		if (timed) {
