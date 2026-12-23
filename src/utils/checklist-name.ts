@@ -7,8 +7,8 @@
 const TAG_CHAR = '[^\\s!-,.:-@[-^`{-~]';
 const TAG = `(?<![\\p{L}\\p{N}])#(?!\\d+(?!${TAG_CHAR}))${TAG_CHAR}+`;
 const TAGS = new RegExp(TAG, 'gu');
-// Tags with brackets or formatting around nothing but them: "(#timed)".
-const WRAPPED_TAGS = new RegExp(`(?:\\(\\s*(?:${TAG}\\s*)+\\)|(\\*{1,3}|==|~~|__?|\`)(?:${TAG}\\s*)+\\1)`, 'gu');
+// Tags with brackets around nothing but them: "(#timed)".
+const BRACKETED_TAGS = new RegExp(`[(\\[][\\s,;]*(?:${TAG}[\\s,;]*)+[)\\]]`, 'gu');
 
 // The text written next to a checklist's tag, with tags and formatting taken
 // out; empty when the line holds nothing else.
@@ -21,9 +21,9 @@ export function parseListName(tagLine: string): string {
 		.replace(/\s(?:\^[\w-]+|#+)\s*$/, '')
 		// Links before tags: a link to a heading holds a # of its own.
 		.replace(/!?\[\[([^[\]|#]*)[^[\]|]*(?:\|([^[\]]*))?\]\]/g, (_m, target: string, alias?: string) => alias ?? target)
-		.replace(/!?\[([^[\]]*)\]\([^()]*\)/g, '$1')
-		.replace(WRAPPED_TAGS, ' ')
-		.replace(TAGS, '');
+		.replace(/!?\[([^[\]]*)\]\([^()]*\)/g, '$1');
+	// Before the tags go: "**Morning #timed**" without its tag would leave a
+	// space inside the marks, which then no longer reads as formatting.
 	// Formatting can be nested, so repeat until nothing changes.
 	for (let before = ''; before !== name; ) {
 		before = name;
@@ -32,6 +32,8 @@ export function parseListName(tagLine: string): string {
 			.replace(/(?<![\p{L}\p{N}_])(__?)(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}_])/gu, '$2');
 	}
 	name = name
+		.replace(BRACKETED_TAGS, ' ')
+		.replace(TAGS, '')
 		.replace(/\s+/g, ' ')
 		// Separators between the name and the tag ("#Timed: Morning"). A dash
 		// only counts with a space next to it, so "Grade A-" stays whole.

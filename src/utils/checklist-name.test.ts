@@ -47,6 +47,12 @@ describe('parseListName', () => {
 		['#Timed Foo()', 'Foo()'],
 		['#Timed snake__case__x', 'snake__case__x'],
 		['#Timed →', '→'],
+		['**Morning #Timed**', 'Morning'],
+		['**#Timed Morning**', 'Morning'],
+		['_Morning #Timed_', 'Morning'],
+		['==#Timed Morning==', 'Morning'],
+		['(#Timed, #weekly) Morning', 'Morning'],
+		['[#Timed] Morning', 'Morning'],
 	];
 	for (const [line, expected] of cases) {
 		it(`reads ${JSON.stringify(line)} as ${JSON.stringify(expected)}`, () => {
