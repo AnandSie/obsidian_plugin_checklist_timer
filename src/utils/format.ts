@@ -105,26 +105,13 @@ export function formatTimestamp(ms: number): string {
 
 // {{title}} is the checklist's full name, {{list}} its list name alone (or the
 // note's name when it has none).
-export function renderFilename(template: string, noteName: string, listName: string): string {
-	const list = filenameSafe(listName);
+export function renderFilename(template: string, noteName: string, fileListName: string): string {
 	const values: Record<string, string> = {
 		date: new Date().toISOString().slice(0, 10),
-		title: checklistName(noteName, list),
-		list: list || noteName,
+		title: checklistName(noteName, fileListName),
+		list: fileListName || noteName,
 	};
 	return template.replace(/\{\{(date|title|list)\}\}/g, (_match, key: string) => values[key] ?? '');
-}
-
-// Longest list name used in a filename. A list name can be a whole sentence
-// that happens to hold the tag, and file systems refuse names over 255 bytes,
-// which would lose the run note.
-const MAX_FILENAME_LIST_NAME = 50;
-
-// Replaces what file systems or Obsidian links don't allow in a filename. Only
-// needed for list names: a note's name already is a filename.
-function filenameSafe(listName: string): string {
-	const safe = listName.replace(/[\\/:*?"<>|#^[\]]/g, '-');
-	return Array.from(safe).slice(0, MAX_FILENAME_LIST_NAME).join('').trim();
 }
 
 // Minutes as a plain numeric YAML value (the `*_minutes` properties), so a

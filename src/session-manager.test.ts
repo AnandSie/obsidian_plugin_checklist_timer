@@ -1187,6 +1187,20 @@ describe('SessionManager — checklist edited mid-run', () => {
 		assert.ok(vault.findContent('Week Plan timing')?.includes('- 00:00:03 - B rev\n'));
 	});
 
+	it('does not repeat the warning when autosave comes between keystrokes', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await tick(manager, file, '#timed\n- [ ] Start\n- [ ] A\n- [ ] B\n');
+		await tick(manager, file, '#timed\n- [x] Start\n- [ ] A\n- [ ] B\n');
+		for (const text of ['A r', 'A re', 'A rev']) {
+			const content = `#timed\n- [x] Start\n- [ ] ${text}\n- [ ] B\n`;
+			await tick(manager, file, content);
+			await tick(manager, file, content); // the save's own modify event
+		}
+
+		assert.equal(notices.filter((n) => n.includes('you changed')).length, 1);
+	});
+
 	it('warns and records nothing when two items are reordered mid-run', async () => {
 		const { manager, notices } = makeManager(vault, clock);
 		const file = sourceFile('Week Plan.md');
@@ -1289,6 +1303,35 @@ describe('SessionManager — checklist names', () => {
 		await tick(manager, file, '#timed Newer\n- [x] Start\n- [x] A\n- [ ] B\n');
 		assert.equal(renamed(), 2, 'a later rename warns again');
 		assert.deepEqual([...vault.files.keys()], ['Week Plan - Old.md']);
+	});
+
+	it('does not warn when the old name is put back after a check-off', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		const steps = '- [x] Start\n- [ ] A\n- [ ] B\n';
+		await tick(manager, file, '#timed Old\n- [ ] Start\n- [ ] A\n- [ ] B\n');
+		await tick(manager, file, `#timed Old\n${steps}`);
+		await tick(manager, file, `#timed New\n${steps}`);
+		await tick(manager, file, '#timed New\n- [x] Start\n- [x] A\n- [ ] B\n');
+		await tick(manager, file, '#timed Old\n- [x] Start\n- [x] A\n- [ ] B\n');
+
+		assert.equal(notices.filter((n) => n.includes('you renamed')).length, 1);
+	});
+
+	it('writes separate run notes for two lists whose long names start the same', async () => {
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		const start = '#timed Go through these steps every morning before opening the mail';
+		const note = (home: string, work: string) =>
+			`${start} at home\n- [${home[0]}] Start\n- [${home[1]}] A\n\n${start} at work\n- [${work[0]}] Start\n- [${work[1]}] A\n`;
+		await tick(manager, file, note('  ', '  '));
+		await tick(manager, file, note('x ', '  '));
+		await tick(manager, file, note('xx', '  '));
+		await tick(manager, file, note('  ', '  '));
+		await tick(manager, file, note('  ', 'x '));
+		await tick(manager, file, note('  ', 'xx'));
+
+		assert.equal(vault.files.size, 2);
 	});
 
 	it('does not call it a rename when a second checklist is added during a run', async () => {

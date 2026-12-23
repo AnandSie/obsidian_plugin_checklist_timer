@@ -34,10 +34,11 @@ interface BlockState {
 	// check-off (same slot, text unchanged, flag flipped) from the list
 	// shifting under it (an insert, delete, or rename).
 	steps: { checked: boolean; text: string }[];
-	// Whether the "you changed ..." warning was shown for the
-	// edit going on now. handleFileContent runs per editor-change (≈ per
-	// keystroke), so without this a single mid-run edit stacks a notice per
-	// keystroke. Cleared once the list parses without a shift again.
+	// Whether the "you changed ..." warning was shown for the edit going on
+	// now. handleFileContent runs per editor-change (≈ per keystroke), so
+	// without this a single mid-run edit stacks a notice per keystroke.
+	// Cleared at the next check-off, not when the list next parses
+	// without a shift: autosave does that between two keystrokes.
 	shiftNotified: boolean;
 	// Which steps the last reset unchecked, to recognise that reset being
 	// undone in the editor (see undoesReset).
@@ -81,6 +82,8 @@ interface ActiveSession {
 	// The name written next to the tag as last seen, and whether the current
 	// rename was already warned about; see warnIfRenamed.
 	writtenName: string;
+	// That name when the run started: going back to it isn't a rename.
+	startWrittenName: string;
 	renameNotified: boolean;
 	outputPath: string;
 	// null until the first item is timed — the output note is created lazily
@@ -322,7 +325,7 @@ export class SessionManager {
 		const writtenName = parseListName(tagLine);
 		if (writtenName === session.writtenName) return;
 		session.writtenName = writtenName;
-		if (session.renameNotified) return;
+		if (session.renameNotified || writtenName === session.startWrittenName) return;
 		session.renameNotified = true;
 		this.notify(
 			`Checklist timer: you renamed "${session.title}" while it's being timed. This run keeps the old name.`,
@@ -409,9 +412,8 @@ export class SessionManager {
 		// and resetting the in-progress item's clock. What follows is a safety
 		// net that protects the times recorded so far, not support for editing a
 		// checklist during a run (see "Changing a checklist during a run" in
-		// docs/design.md). Detect that by comparing
-		// item text at each shared slot: if any differs, the list moved under
-		// us. Skip detection for this event (the cache is already re-baselined
+		// docs/design.md). Detect that by comparing item text at each shared
+		// slot: if any differs, the list moved under us. Skip detection for this event (the cache is already re-baselined
 		// above, so the next genuine check-off is measured cleanly against the
 		// new shape). A pure tail add/remove leaves every shared slot aligned
 		// and falls through to the normal diff untouched. Blind spot: a block
@@ -452,7 +454,6 @@ export class SessionManager {
 			}
 			return;
 		}
-		state.shiftNotified = false;
 
 		const newlyChecked: number[] = [];
 		currentState.forEach((step, index) => {
@@ -466,6 +467,7 @@ export class SessionManager {
 		});
 
 		if (newlyChecked.length === 0) return;
+		state.shiftNotified = false;
 
 		if (newlyChecked.length > 1 && undoesReset(previousState, state)) return;
 
@@ -705,7 +707,7 @@ export class SessionManager {
 		return true;
 	}
 
-	private startSession(file: TFile, { block, listName, tagLine }: NamedChecklist, startIndex: number) {
+	private startSession(file: TFile, { block, listName, fileListName, tagLine }: NamedChecklist, startIndex: number) {
 		const title = checklistName(file.basename, listName);
 		const startedAt = this.now();
 		this.activeSession = {
@@ -716,8 +718,9 @@ export class SessionManager {
 			title,
 			listName,
 			writtenName: parseListName(tagLine),
+			startWrittenName: parseListName(tagLine),
 			renameNotified: false,
-			outputPath: this.resolveOutputPath(file.basename, listName),
+			outputPath: this.resolveOutputPath(file.basename, fileListName),
 			outputFile: null,
 			results: [],
 			items: block.items,
@@ -734,8 +737,8 @@ export class SessionManager {
 		return folder ? this.normalizePath(folder) : '';
 	}
 
-	private resolveOutputPath(noteName: string, listName: string): string {
-		const filename = renderFilename(this.settings.filenameTemplate, noteName, listName);
+	private resolveOutputPath(noteName: string, fileListName: string): string {
+		const filename = renderFilename(this.settings.filenameTemplate, noteName, fileListName);
 		const folder = this.normalizedFolder();
 		const rawPath = folder ? `${folder}/${filename}.md` : `${filename}.md`;
 		return this.normalizePath(rawPath);

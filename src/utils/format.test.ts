@@ -134,17 +134,8 @@ describe('renderFilename', () => {
 		assert.equal(renderFilename('{{list}}', 'Week Plan', ''), 'Week Plan');
 	});
 
-	it('replaces characters a filename cannot hold', () => {
-		assert.equal(renderFilename('{{list}}', 'N', 'Plan/review: 9:00? [draft]'), 'Plan-review- 9-00- -draft-');
-	});
-
 	it('keeps $ patterns in a name literal', () => {
 		assert.equal(renderFilename('{{title}}', 'N', "Save $& and $'"), "N - Save $& and $'");
-	});
-
-	it('shortens a list name that is a whole sentence', () => {
-		const filename = renderFilename('{{date}} {{title}} timing', 'Week Plan', '🌅'.repeat(300));
-		assert.ok(Buffer.byteLength(`${filename}.md`) <= 255);
 	});
 
 	it('leaves a template with no placeholders untouched', () => {
