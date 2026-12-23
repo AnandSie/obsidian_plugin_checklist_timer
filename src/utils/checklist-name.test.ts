@@ -19,12 +19,34 @@ describe('parseListName', () => {
 		['%%#Timed%%', ''],
 		['#Timed Sprint #1', 'Sprint #1'],
 		['#Timed Ochtend één - thuis', 'Ochtend één - thuis'],
+		['#Timed: Morning', 'Morning'],
+		['#Timed - Morning', 'Morning'],
+		['Morning - #Timed', 'Morning'],
+		['Morning (#Timed)', 'Morning'],
+		['**#Timed**', ''],
+		['==#Timed==', ''],
+		['<!-- #Timed -->', ''],
+		['#Timed, #weekly', ''],
+		['#Timed ***Morning***', 'Morning'],
+		['#Timed **==Morning==**', 'Morning'],
+		['#Timed 2 * 3 * 4', '2 * 3 * 4'],
+		['#Timed Morning ^abc12', 'Morning'],
+		['## #Timed Plan ##', 'Plan'],
+		['1. #Timed Morning', 'Morning'],
+		['> [!todo] #Timed Plan', 'Plan'],
+		['#Timed 🌅', '🌅'],
 	];
 	for (const [line, expected] of cases) {
 		it(`reads ${JSON.stringify(line)} as ${JSON.stringify(expected)}`, () => {
 			assert.equal(parseListName(line), expected);
 		});
 	}
+});
+
+it('parseListName stays fast on a line full of brackets', () => {
+	const start = Date.now();
+	parseListName(`#Timed ${'[['.repeat(5_000)}`);
+	assert.ok(Date.now() - start < 500);
 });
 
 describe('resolveListNames', () => {

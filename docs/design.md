@@ -39,9 +39,9 @@ mechanism should feel familiar rather than inventing something new.
 
 ## Interaction model (v1)
 
-- A checklist is marked as timed by a tag on its own line **immediately above
-  the list** (default tag `#timed`, configurable) — this is the same convention
-  the Checklist plugin uses. Example:
+- A checklist is marked as timed by a tag on the line **immediately above the
+  list** (default tag `#timed`, configurable) — this is the same convention the
+  Checklist plugin uses. Example:
 
   ```
   #timed
@@ -339,8 +339,9 @@ sidebar on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   toggles it. Checklists start open.
 - What's collapsed is remembered across restarts by note and list name, not by
   line, so editing the note above a checklist doesn't open it. Renaming a
-  checklist therefore opens it again; renaming or moving its note doesn't. It is
-  stored next to the settings but isn't one, so it isn't in the settings tab.
+  checklist, or giving an unnamed one a neighbour (it becomes "List 1"),
+  therefore opens it again; renaming or moving its note doesn't. It is stored
+  next to the settings but isn't one, so it isn't in the settings tab.
 - Starting a run never opens or collapses a checklist: the user decides what's
   open, and the run card at the top shows the current step either way.
 - Step text is drawn by Obsidian's own Markdown renderer, not a bundled one, so

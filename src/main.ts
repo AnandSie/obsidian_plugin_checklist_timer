@@ -394,6 +394,14 @@ export default class ChecklistTimerPlugin extends Plugin {
 		this.collapsedChecklists = collapsedChecklists ?? {};
 	}
 
+	// data.json changed outside this Obsidian window, e.g. by sync (Obsidian
+	// 1.5.7+). Without rereading it, the next collapse would write this window's
+	// old settings over the new ones.
+	async onExternalSettingsChange() {
+		await this.loadSettings();
+		this.applySettings();
+	}
+
 	private async writeData() {
 		const data: PluginData = { ...this.settings, collapsedChecklists: this.collapsedChecklists };
 		await this.saveData(data);
@@ -401,6 +409,10 @@ export default class ChecklistTimerPlugin extends Plugin {
 
 	async saveSettings() {
 		await this.writeData();
+		this.applySettings();
+	}
+
+	private applySettings() {
 		this.sessionManager.updateSettings(this.settings);
 		this.updateActiveTaskStatusBar();
 		for (const view of this.sidebarViews()) void view.refresh();

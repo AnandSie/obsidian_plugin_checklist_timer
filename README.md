@@ -9,7 +9,7 @@ process-insight tool for repeatable checklists.
 
 ## How it works
 
-Mark a checklist as timed with a tag on its own line directly above the list
+Mark a checklist as timed with a tag on the line directly above the list
 (default `#Timed`, configurable in settings — matched case-insensitively, so
 `#timed` works too):
 
@@ -65,7 +65,8 @@ inline queries (`` `= this.file.name` ``) show their result.
   2".
 - Click a checklist's title to collapse it, and again to open it. Collapsed
   checklists stay collapsed when you restart Obsidian. Renaming a checklist
-  opens it again; renaming or moving its note doesn't.
+  opens it again, and so does adding a second checklist next to an unnamed one;
+  renaming or moving its note doesn't.
 - Tick a step in the sidebar and it's checked off in the note, timed exactly as
   if you'd ticked it in the note itself.
 - While a run is going, its checklist comes first. Each step already checked off

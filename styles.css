@@ -68,9 +68,8 @@
 .checklist-timer-run-title {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	/* Wraps instead of being cut off: the list name comes last. */
+	overflow-wrap: anywhere;
 }
 
 .checklist-timer-run-buttons {
@@ -206,9 +205,8 @@
 .checklist-timer-checklist-name {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	/* Wraps instead of being cut off: the list name comes last. */
+	overflow-wrap: anywhere;
 }
 
 .checklist-timer-checklist-count {

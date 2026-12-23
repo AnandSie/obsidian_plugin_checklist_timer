@@ -42,7 +42,7 @@ export interface SidebarOptions {
 	checklistTag: string;
 	timedTag: string;
 	// When false, a checklist whose steps are all checked is left out (unless
-	// it holds the run in progress), and so is a note left with none.
+	// it holds the run in progress).
 	showCompleted: boolean;
 }
 
