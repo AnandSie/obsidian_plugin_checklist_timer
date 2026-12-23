@@ -77,7 +77,13 @@ interface ActiveSession {
 	startTime: number;
 	lastEventTime: number;
 	title: string;
+	// Where the run note goes if that name is free; see freeOutputPath. The
+	// note's actual path is outputFile.path.
 	outputPath: string;
+	// Settles once every step write so far is done. Steps can be checked faster
+	// than they're written, and the first write creates the note: a second one
+	// overlapping it would find no note yet and make another.
+	pendingWrites: Promise<unknown>;
 	// null until the first item is timed — the output note is created lazily
 	// so a session with zero timed items leaves no stray file behind.
 	outputFile: TFile | null;
@@ -687,6 +693,7 @@ export class SessionManager {
 			title,
 			outputPath: this.resolveOutputPath(title),
 			outputFile: null,
+			pendingWrites: Promise.resolve(),
 			results: [],
 			items: block.items,
 			startIndex,
@@ -709,6 +716,17 @@ export class SessionManager {
 		return this.normalizePath(rawPath);
 	}
 
+	// The run's output path, numbered ("... timing 2") if something already has
+	// that name, such as an earlier run the same day. Failing instead would lose
+	// the run's times.
+	private freeOutputPath(session: ActiveSession): string {
+		let path = session.outputPath;
+		for (let n = 2; this.vault.getAbstractFileByPath(path); n++) {
+			path = session.outputPath.replace(/\.md$/, ` ${n}.md`);
+		}
+		return path;
+	}
+
 	// Vault-relative path (no extension) for the `source` property's [[wikilink]] back to
 	// the checklist note that was timed — using the full path rather than just
 	// the title avoids resolving to the wrong note if another note elsewhere
@@ -729,11 +747,18 @@ export class SessionManager {
 	// Appends one step's line and, if enabled, refreshes the summary in the same
 	// write. session.results already includes this step (handleItemChecked pushes
 	// before calling this), so the summary covers it.
-	private async appendItem(
+	private appendItem(session: ActiveSession, text: string, durationMs: number): Promise<boolean> {
+		const write = session.pendingWrites.then(() => this.writeItem(session, text, durationMs));
+		session.pendingWrites = write;
+		return write;
+	}
+
+	private async writeItem(
 		session: ActiveSession,
 		text: string,
 		durationMs: number,
 	): Promise<boolean> {
+		let path = session.outputPath;
 		const line = `- ${formatDuration(durationMs)} - ${text}\n`;
 		try {
 			if (!session.outputFile) {
@@ -779,7 +804,8 @@ export class SessionManager {
 					await this.writeNoteContent(existing, () => firstWrite, { skipRead: true });
 					session.outputFile = existing;
 				} else {
-					session.outputFile = await this.vault.create(session.outputPath, firstWrite);
+					if (!this.settings.overwriteExistingFile) path = this.freeOutputPath(session);
+					session.outputFile = await this.vault.create(path, firstWrite);
 				}
 			} else {
 				await this.writeNoteContent(session.outputFile, (current) =>
@@ -789,7 +815,7 @@ export class SessionManager {
 			return true;
 		} catch (err) {
 			this.notify(
-				`Checklist timer: failed to write to ${session.outputPath} (${String(err)})`,
+				`Checklist timer: failed to write to ${session.outputFile?.path ?? path} (${String(err)})`,
 				this.resultFileOptions(session),
 			);
 			return false;
@@ -860,7 +886,7 @@ export class SessionManager {
 			this.notify('Checklist timer: stopped (no items timed).');
 		} else if (writeError !== null) {
 			this.notify(
-				`Checklist timer: failed to write total to ${session.outputPath} (${writeError})`,
+				`Checklist timer: failed to write total to ${outputFile.path} (${writeError})`,
 				{ outputFile },
 			);
 		} else {

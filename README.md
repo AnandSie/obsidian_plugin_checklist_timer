@@ -111,7 +111,11 @@ it had timed) and the second starts — this is configurable.
   list up to date after every step, so an abandoned run still has them (default
   on). Turn it off to fill them in only when the run ends.
 - **Output folder** — where timing notes are saved (default: vault root).
-- **Filename template** — supports `{{date}}` and `{{title}}` placeholders.
+- **Filename template** — supports `{{date}}` and `{{title}}` placeholders. If
+  the name is taken, for example by an earlier run the same day, the new note
+  gets a number: `… timing 2`.
+- **Overwrite existing file** — replace the note that has the name instead of
+  numbering the new one, so only the last run is kept (default off).
 
 ## Example output
 

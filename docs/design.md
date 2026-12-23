@@ -202,6 +202,12 @@ rather than batching everything until the end:
 - Output location: configurable folder path, defaulting to vault root.
 - Filename: configurable via a template (further templating, e.g. reusing the
   user's existing Templater templates, is a future idea — not v1).
+- Name already taken (the default template gives every run of a note on one day
+  the same name): the new run note gets the next free number, `… timing 2`.
+  Failing would lose the run's times, and asking would interrupt the run. The
+  free name is picked when the note is created, not when the run starts. With
+  `overwriteExistingFile` on, the existing note is replaced instead, also when
+  it holds another checklist's run from the same source note.
 - Content format (v1): a simple bulleted list of `duration - item name`,
   duration formatted as `HH:MM:SS`.
 - The run note carries Obsidian properties (YAML frontmatter), shaped so

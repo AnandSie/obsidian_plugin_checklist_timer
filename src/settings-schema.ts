@@ -48,7 +48,7 @@ export interface ChecklistTimerSettings {
 	activeTaskTimerFormat: TimeFormat;
 	// When true, whatever file already exists at the resolved output path —
 	// not necessarily one this plugin wrote — is fully replaced (old content
-	// discarded) instead of erroring. outputFolder/filenameTemplate are both
+	// discarded) instead of the new note getting a numbered name. outputFolder/filenameTemplate are both
 	// user-configurable, so this can collide with an unrelated, manually
 	// authored note of the same name. Default off — silently discarding a
 	// file's contents is a data-loss risk, so it's an opt-in convenience
