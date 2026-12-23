@@ -2515,6 +2515,14 @@ describe('SessionManager — reset, automatic and by hand', () => {
 		assert.equal(notices.length, 1);
 	});
 
+	it('names the checklist that was reset when its note holds several', async () => {
+		const { manager, file, notices } = openNote('#checklist Groceries\n- [ ] A\n\n#checklist\n- [ ] B\n- [ ] C\n');
+		await manager.toggleStep(file, 1, 'A');
+		await manager.toggleStep(file, 4, 'B');
+		await manager.resetChecklist(file, 4, ['B', 'C']);
+		assert.deepEqual(notices, ['✅ "Note - Groceries" done, checklist reset', '"Note - List 2": checklist reset']);
+	});
+
 	it('only notifies when there is no run to reset', async () => {
 		const { manager, notices } = makeManager(vault, clock);
 		await manager.resetActiveChecklist();

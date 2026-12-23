@@ -25,11 +25,12 @@ decision rather than a silent resolve in a later PR.
   today (the tag match is a substring check); only the output side is missing.
   Grouping by the `source` property covers the author's one-note-per-checklist
   setup, so this waits.
-- Checklist sidebar features the Checklist plugin has beyond the minimum:
-  collapsing a group, every unchecked item in the vault (not just tagged lists),
-  only the active file, grouping by tag, subgroups, sort order, an include-files
-  filter, a compact look, and hiding tags. The minimum is tagged lists, grouped
-  by page, checked steps shown, live updates, click to jump to the step's line.
+- Checklist sidebar features the Checklist plugin has beyond the minimum: a
+  button to collapse or expand all checklists, every unchecked item in the vault
+  (not just tagged lists), only the active file, grouping by tag, subgroups,
+  sort order, an include-files filter, a compact look, and hiding tags. The
+  minimum is tagged lists, sorted by page, checked steps shown, live updates,
+  click to jump to the step's line.
 - Showing the last finished run's step times in the checklist sidebar. Today
   they vanish when the run ends (the reset unchecks the steps, and the run note
   opens); keeping them means remembering the last run or reading its run note.

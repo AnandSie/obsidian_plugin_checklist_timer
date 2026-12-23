@@ -1,5 +1,6 @@
 import type { ActiveRun } from '../session-manager';
 import { findChecklists } from './checklist';
+import { checklistName, resolveListNames } from './checklist-name';
 import { formatStepTime } from './format';
 
 // What the checklist sidebar shows, worked out without Obsidian so it can be
@@ -25,24 +26,23 @@ export interface SidebarStep {
 }
 
 export interface SidebarChecklist {
+	path: string;
+	// See utils/checklist-name.ts. The list name alone tells apart the
+	// checklists of one note.
+	name: string;
+	listName: string;
 	timed: boolean;
 	startLine: number;
-	steps: SidebarStep[];
-}
-
-export interface SidebarGroup {
-	path: string;
-	title: string;
-	// This note holds the run in progress; its group comes first.
+	// This checklist is the one being timed; it comes first.
 	hasRun: boolean;
-	checklists: SidebarChecklist[];
+	steps: SidebarStep[];
 }
 
 export interface SidebarOptions {
 	checklistTag: string;
 	timedTag: string;
 	// When false, a checklist whose steps are all checked is left out (unless
-	// it holds the run in progress), and so is a note left with none.
+	// it holds the run in progress).
 	showCompleted: boolean;
 }
 
@@ -51,18 +51,26 @@ export function buildSidebar(
 	options: SidebarOptions,
 	run: ActiveRun | null,
 	now: number,
-): SidebarGroup[] {
-	const groups: SidebarGroup[] = [];
+): SidebarChecklist[] {
+	const checklists: (SidebarChecklist & { noteName: string })[] = [];
 	for (const note of notes) {
-		const hasRun = run?.filePath === note.path;
-		const checklists: SidebarChecklist[] = [];
-		for (const { block, timed } of findChecklists(note.content, options.checklistTag, options.timedTag)) {
-			const runHere = hasRun && run?.blockStartLine === block.startLine ? run : null;
+		const found = findChecklists(note.content, options.checklistTag, options.timedTag);
+		// Named before completed ones are left out, so "List 2" stays "List 2"
+		// when the first list is done.
+		const listNames = resolveListNames(found.map((checklist) => checklist.tagLine));
+		found.forEach(({ block, timed }, position) => {
+			const runHere = run?.filePath === note.path && run.blockStartLine === block.startLine ? run : null;
 			const completed = block.items.every((item) => item.checked);
-			if (completed && !options.showCompleted && !runHere) continue;
+			if (completed && !options.showCompleted && !runHere) return;
+			const listName = listNames[position] ?? '';
 			checklists.push({
+				path: note.path,
+				noteName: note.title,
+				name: checklistName(note.title, listName),
+				listName,
 				timed,
 				startLine: block.startLine,
+				hasRun: runHere !== null,
 				steps: block.items.map((item, index) => ({
 					line: item.line,
 					text: item.text,
@@ -70,14 +78,17 @@ export function buildSidebar(
 					...stepTime(runHere, index, now),
 				})),
 			});
-		}
-		if (checklists.length === 0) continue;
-		groups.push({ path: note.path, title: note.title, hasRun, checklists });
+		});
 	}
-	return groups.sort((a, b) => {
-		if (a.hasRun !== b.hasRun) return a.hasRun ? -1 : 1;
-		return a.title.localeCompare(b.title);
-	});
+	return checklists
+		.sort((a, b) => {
+			if (a.hasRun !== b.hasRun) return a.hasRun ? -1 : 1;
+			// Path keeps two notes with the same name apart.
+			return (
+				a.noteName.localeCompare(b.noteName) || a.path.localeCompare(b.path) || a.startLine - b.startLine
+			);
+		})
+		.map(({ noteName: _noteName, ...checklist }) => checklist);
 }
 
 function stepTime(

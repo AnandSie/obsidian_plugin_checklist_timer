@@ -39,9 +39,9 @@ mechanism should feel familiar rather than inventing something new.
 
 ## Interaction model (v1)
 
-- A checklist is marked as timed by a tag on its own line **immediately above
-  the list** (default tag `#timed`, configurable) — this is the same convention
-  the Checklist plugin uses. Example:
+- A checklist is marked as timed by a tag on the line **immediately above the
+  list** (default tag `#timed`, configurable) — this is the same convention the
+  Checklist plugin uses. Example:
 
   ```
   #timed
@@ -340,13 +340,30 @@ Obsidian crash).
 
 ## Checklist sidebar
 
-A right-sidebar view of every checklist in the vault, grouped by note, with the
-run's step times next to its steps. It replaces the Checklist plugin's sidebar
-on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
+A right-sidebar view of every checklist in the vault, each under its own name,
+with the run's step times next to its steps. It replaces the Checklist plugin's
+sidebar on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
 
 - A list is a checklist when the line above it carries the checklist tag
   (default `#checklist`) or the timed tag: every timed checklist is also a
   checklist, so existing `#timed` notes show up without changes.
+- A checklist's name is its note's name plus the text next to its tag, if any
+  (`#timed Morning routine`), without tags and formatting. Unnamed checklists
+  sharing a note are called by their position in it ("List 2"), counting named
+  and completed ones too, so a number doesn't change when another list is
+  finished. A second checklist with the same name in one note gets a number.
+  Rejected: naming a list after the heading it's under, which can be missing or
+  the same for two lists.
+- Every checklist has its own title and collapses on its own, so the user can
+  focus on one, also when a note holds several. Clicking anywhere on the title
+  toggles it. Checklists start open.
+- What's collapsed is remembered across restarts by note and list name, not by
+  line, so editing the note above a checklist doesn't open it. Renaming a
+  checklist, or giving an unnamed one a neighbour (it becomes "List 1"),
+  therefore opens it again; renaming or moving its note doesn't. It is stored
+  next to the settings but isn't one, so it isn't in the settings tab.
+- Starting a run never opens or collapses a checklist: the user decides what's
+  open, and the run card at the top shows the current step either way.
 - Step text is drawn by Obsidian's own Markdown renderer, not a bundled one, so
   post-processors run on it: Dataview inline queries render, which they don't in
   the Checklist plugin's sidebar. Checklist Timer does not depend on Dataview.
@@ -377,8 +394,8 @@ on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   the result, and without warnings a check-off that wasn't timed would go
   unnoticed. Instead of the step notice, a step's row flashes briefly in the
   sidebar when its time is recorded.
-- The note holding the run comes first and is marked; other notes are sorted by
-  name.
+- The checklist being timed comes first and is marked. The others are sorted by
+  note name, then by their order in the note.
 - Clicking a step's text jumps to its line; links inside it open their target.
 - Only the features the author used from the Checklist plugin are built; the
   rest are in `BACKLOG.md`.

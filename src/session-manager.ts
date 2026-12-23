@@ -8,6 +8,7 @@ import {
 	toggleStep,
 	uncheckBlock,
 } from './utils/checklist';
+import { checklistName, resolveListNames } from './utils/checklist-name';
 import { formatDuration, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
 import { OUTPUT_NOTE_MARKER } from './utils/duration-bars';
 import { appendStepLine, applySummary, buildSummary, TimedResult } from './utils/summary';
@@ -43,6 +44,14 @@ interface BlockState {
 	// Which steps the last reset unchecked, to recognise that reset being
 	// undone in the editor (see undoesReset).
 	resetFrom: boolean[] | null;
+}
+
+// A reset that unchecked something.
+interface Reset {
+	// The checklist's name (see GLOSSARY.md).
+	name: string;
+	// Puts the check marks back.
+	undo: () => Promise<void>;
 }
 
 // A run that has ended and whose run note is written, but which hasn't been
@@ -453,17 +462,17 @@ export class SessionManager {
 		// The reset comes before the finish notice, since that notice may itself
 		// navigate a leaf (autoOpenOutputNote): the reset needs the note's live
 		// editor still discoverable via EditorAccess.getOpenEditor.
-		let undo: (() => Promise<void>) | null = null;
+		let reset: Reset | null = null;
 		if (this.settings.resetOnCompletion && (finished || allChecked)) {
 			// Never inside the editor-change event itself: writing to the editor
 			// while it is still applying a change is an error in CodeMirror.
 			await Promise.resolve();
-			undo = await this.uncheckChecklist(file, block);
+			reset = await this.uncheckChecklist(file, block);
 		}
 		if (finished) {
 			this.announceFinish(finished);
-		} else if (undo) {
-			this.notifyReset(`✅ "${file.basename}" done, checklist reset`, undo);
+		} else if (reset) {
+			this.notifyReset(`✅ "${reset.name}" done, checklist reset`, reset);
 		}
 	}
 
@@ -661,9 +670,9 @@ export class SessionManager {
 		// Checked before stopping the run, so a refused reset leaves it going.
 		if (!block || !matches(block)) return false;
 		const stopped = this.isRunOn(file, startLine) ? await this.closeRun('stopped') : null;
-		const undo = await this.uncheckChecklist(file, block);
+		const reset = await this.uncheckChecklist(file, block);
 		if (stopped) this.announceFinish(stopped);
-		if (undo) this.notifyReset(`"${file.basename}": checklist reset`, undo);
+		if (reset) this.notifyReset(`"${reset.name}": checklist reset`, reset);
 		return true;
 	}
 
@@ -872,21 +881,29 @@ export class SessionManager {
 		return this.checklistsIn(content).find(({ block }) => block.startLine === startLine)?.block ?? null;
 	}
 
+	private nameAt(file: TFile, content: string, startLine: number): string {
+		const checklists = this.checklistsIn(content);
+		const listNames = resolveListNames(checklists.map(({ tagLine }) => tagLine));
+		const position = checklists.findIndex(({ block }) => block.startLine === startLine);
+		return checklistName(file.basename, listNames[position] ?? '');
+	}
+
 	// The reset itself: unchecks every step of `expected`, if the note still
-	// has that checklist there. Returns what puts the check marks back, or null
-	// when nothing was unchecked.
+	// has that checklist there. Returns null when nothing was unchecked.
 	private async uncheckChecklist(
 		file: TFile,
 		expected: ChecklistBlock,
-	): Promise<(() => Promise<void>) | null> {
+	): Promise<Reset | null> {
 		const texts = expected.items.map((item) => item.text);
 		let found: ChecklistBlock | null = null as ChecklistBlock | null;
 		let checkedLines: string[] = [];
+		let name = file.basename;
 		try {
 			await this.writeNoteContent(file, (current) => {
 				const block = this.checklistAt(current, expected.startLine);
 				if (!block || !sameTexts(block, texts)) return null;
 				found = block;
+				name = this.nameAt(file, current, expected.startLine);
 				if (!block.items.some((item) => item.checked)) return null;
 				const lines = current.split('\n');
 				checkedLines = block.items.map((item) => lines[item.line] ?? '');
@@ -910,7 +927,10 @@ export class SessionManager {
 		});
 		if (checkedLines.length === 0) return null;
 		state.resetFrom = found.items.map((item) => item.checked);
-		return () => this.enqueue(() => this.undoReset(file, expected.startLine, texts, checkedLines));
+		return {
+			name,
+			undo: () => this.enqueue(() => this.undoReset(file, expected.startLine, texts, checkedLines)),
+		};
 	}
 
 	// Puts the check marks a reset removed back, unless the checklist was used
@@ -946,7 +966,7 @@ export class SessionManager {
 		}
 	}
 
-	private notifyReset(message: string, undo: () => Promise<void>) {
+	private notifyReset(message: string, { undo }: Reset) {
 		this.notify(message, { undo, durationMs: RESET_NOTICE_DURATION_MS });
 	}
 

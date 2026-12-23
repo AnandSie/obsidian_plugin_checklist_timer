@@ -73,9 +73,8 @@
 .checklist-timer-run-title {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	/* Wraps instead of being cut off: the list name comes last. */
+	overflow-wrap: anywhere;
 }
 
 .checklist-timer-run-buttons {
@@ -159,38 +158,63 @@
 	color: var(--text-muted);
 }
 
-/* Note groups */
-.checklist-timer-group {
-	margin-bottom: var(--size-4-6);
+/* Checklists */
+.checklist-timer-checklist {
+	margin-bottom: var(--size-4-5);
 }
 
-.checklist-timer-group-title {
+.checklist-timer-checklist.is-collapsed {
+	margin-bottom: var(--size-4-2);
+}
+
+.checklist-timer-checklist-title {
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-2);
-	padding: 0 var(--size-4-1) var(--size-4-2);
+	padding: var(--size-4-1);
+	margin-bottom: var(--size-4-1);
+	border-radius: var(--ct-row-radius);
 	font-size: var(--font-ui-medium);
 	font-weight: var(--font-bold);
 	color: var(--text-normal);
+	cursor: pointer;
 }
 
-.checklist-timer-group.has-run .checklist-timer-group-title {
+.checklist-timer-checklist-title:hover {
+	background-color: var(--background-modifier-hover);
+}
+
+.checklist-timer-checklist-title:focus-visible {
+	box-shadow: 0 0 0 2px var(--background-modifier-border-focus);
+}
+
+.checklist-timer-checklist-arrow {
+	display: flex;
+	flex: none;
+	color: var(--text-faint);
+	transition: transform 120ms ease;
+}
+
+.checklist-timer-checklist.is-collapsed .checklist-timer-checklist-arrow {
+	transform: rotate(-90deg);
+}
+
+.checklist-timer-checklist.has-run .checklist-timer-checklist-title {
 	color: var(--text-accent);
 }
 
-.checklist-timer-group-icon {
+.checklist-timer-checklist-icon {
 	display: flex;
 }
 
-.checklist-timer-group-name {
+.checklist-timer-checklist-name {
 	flex: 1;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	/* Wraps instead of being cut off: the list name comes last. */
+	overflow-wrap: anywhere;
 }
 
-.checklist-timer-group-count {
+.checklist-timer-checklist-count {
 	flex: none;
 	min-width: 24px;
 	padding: 1px var(--size-4-2);
@@ -203,7 +227,6 @@
 	font-variant-numeric: tabular-nums;
 }
 
-/* One card per checklist */
 .checklist-timer-list {
 	display: flex;
 	flex-direction: column;
@@ -214,8 +237,8 @@
 	border: 1px solid var(--background-modifier-border);
 }
 
-.checklist-timer-list + .checklist-timer-list {
-	margin-top: var(--size-4-3);
+.checklist-timer-checklist.is-collapsed .checklist-timer-list {
+	display: none;
 }
 
 .checklist-timer-list-actions {
@@ -322,6 +345,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.checklist-timer-checklist-arrow {
+		transition: none;
+	}
+
 	.checklist-timer-step.is-recorded,
 	.checklist-timer-step.is-recorded .checklist-timer-step-time {
 		animation-duration: 1ms;
