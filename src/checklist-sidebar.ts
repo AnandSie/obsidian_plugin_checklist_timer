@@ -324,10 +324,12 @@ export class ChecklistSidebarView extends ItemView {
 			if (!evt.repeat) toggle();
 		});
 
+		// Before the steps, which render one by one: a title that narrowed only
+		// afterwards could wrap anew and move them.
+		this.renderReset(titleRow, checklist);
 		for (const step of checklist.steps) {
 			await this.renderStep(listEl, checklist.path, step, child);
 		}
-		this.renderReset(titleRow, checklist);
 	}
 
 	private renderReset(titleRow: HTMLElement, checklist: SidebarChecklist): void {

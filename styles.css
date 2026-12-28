@@ -168,7 +168,7 @@
 }
 
 /* The title and, beside it, the reset button, which keeps its space while
-   there is nothing to reset. */
+   hidden: nothing to reset, or the checklist is collapsed. */
 .checklist-timer-checklist-header {
 	display: flex;
 	align-items: center;
