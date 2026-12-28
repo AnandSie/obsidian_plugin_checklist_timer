@@ -200,6 +200,7 @@ export class ChecklistSidebarView extends ItemView {
 
 		const root = this.contentEl;
 		const scrollTop = root.scrollTop;
+		this.clearRunStep();
 		root.empty();
 		root.addClass('checklist-timer-sidebar');
 		this.timeCells.clear();
@@ -275,28 +276,22 @@ export class ChecklistSidebarView extends ItemView {
 		}
 	}
 
-	// The current step's text in the run card. Kept between redraws of the card
-	// until the text changes, so a pause or an edit elsewhere in the note doesn't
-	// make it flicker or run its Dataview queries again.
-	private runStep: { path: string; text: string; line: number; el: HTMLElement; child: Component } | null =
-		null;
+	// The current step's text in the run card. Kept while only the card is
+	// redrawn, so a pause doesn't make it flicker or run its Dataview queries
+	// again. A full redraw draws it anew, like the list: Dataview doesn't update
+	// every kind of inline query on its own.
+	private runStep: { key: string; el: HTMLElement; child: Component } | null = null;
 
 	private runStepEl(path: string, step: SidebarStep | undefined): HTMLElement {
-		if (!step) {
-			this.clearRunStep();
-			return createDiv({ cls: 'checklist-timer-run-step' });
-		}
-		if (this.runStep?.path === path && this.runStep.text === step.text) {
-			this.runStep.line = step.line;
-			return this.runStep.el;
-		}
+		const key = step ? stepKey(path, step.line) : null;
+		if (this.runStep && this.runStep.key === key) return this.runStep.el;
 		this.clearRunStep();
 		const el = createDiv({ cls: 'checklist-timer-run-step' });
-		const runStep = { path, text: step.text, line: step.line, el, child: this.addChild(new Component()) };
-		this.runStep = runStep;
-		// The line is read on click: it moves when lines are added above the step.
-		el.addEventListener('click', (evt) => this.onTextClick(evt, path, runStep.line));
-		void this.renderStepText(el, path, step.text, runStep.child);
+		if (!step || key === null) return el;
+		const child = this.addChild(new Component());
+		this.runStep = { key, el, child };
+		el.addEventListener('click', (evt) => this.onTextClick(evt, path, step.line));
+		void this.renderStepText(el, path, step.text, child);
 		return el;
 	}
 
