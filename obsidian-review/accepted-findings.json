@@ -1,0 +1,17 @@
+[
+	{
+		"text": "noticeEl is deprecated. Use messageEl instead",
+		"files": ["src/main.ts"],
+		"reason": "messageEl needs Obsidian 1.8.7; our minAppVersion is lower."
+	},
+	{
+		"text": "Vault Enumeration: Enumerates all files in the vault (vault.getFiles, getMarkdownFiles, etc.). Gives the plugin access to every file path in the vault.",
+		"files": [],
+		"reason": "The sidebar looks for checklists in every note."
+	},
+	{
+		"text": "Malware scan not available.",
+		"files": [],
+		"reason": "About Obsidian's scan, not about this plugin."
+	}
+]

@@ -50,6 +50,27 @@ release.
   manifest schema — the sample template ships it blank. `authorUrl` and
   `fundingUrl` are optional; omit them entirely rather than leaving an empty
   string (we have no funding link, per "no monetization" in `docs/design.md`).
+- **Run a preview scan before publishing the draft.** Obsidian's
+  [developer dashboard](https://community.obsidian.md/account/plugins/checklist-timer)
+  can scan any branch, tag or commit without a release. It needs your login, so
+  it can't run in CI. A release that fails its review is removed from search
+  within 24 hours.
+- **After a release, the "Obsidian review" workflow reads Obsidian's review**
+  from the Scorecard tab of the
+  [public plugin page](https://community.obsidian.md/plugins/checklist-timer#scorecard).
+  It runs when a release is published and every Monday, because Obsidian's rules
+  also change between releases. Silent means passed with nothing new; otherwise
+  the run fails, so GitHub emails you:
+  - **"needs a look"**: the result isn't "Passed", or there is a new finding.
+    Fix it, or add it to `obsidian-review/accepted-findings.json` with a reason.
+    A finding is matched on its text and file, not its line.
+  - **"couldn't check"**: after 5 hours there was still no readable review of
+    the latest release. Look at the page yourself, or run the workflow again. If
+    this keeps happening, the page has probably changed: there is no official
+    API, so `obsidian-review/read-scorecard.mjs` reads the page itself.
+  - Only links to code show which commit was scanned. If a review ever has no
+    finding with such a link (now `noticeEl`), the check can't tell it from an
+    old one and says "couldn't check".
 - **The community-directory automated review returns warnings/recommendations
   even on an accepted submission**, not just hard blockers. First round for
   v1.0.0: a warning to adopt `getSettingDefinitions()` (implemented since — see
