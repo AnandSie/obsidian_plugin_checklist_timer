@@ -1,7 +1,7 @@
 {
 	"id": "checklist-timer",
 	"name": "Checklist with Timer",
-	"version": "1.6.0",
+	"version": "1.6.1",
 	"minAppVersion": "1.4.0",
 	"description": "Keep your recurring checklists in one sidebar, ready to reuse when finished, and time each step to see what takes longest.",
 	"author": "Anand Sie",
