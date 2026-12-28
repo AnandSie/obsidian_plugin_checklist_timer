@@ -417,6 +417,11 @@ sidebar on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   post-processors run on it: Dataview inline queries render, which they don't in
   the Checklist plugin's sidebar. Checklist with Timer does not depend on
   Dataview.
+- The run card draws the current step the same way as the list, and a click on
+  it does the same. A long query result scrolls inside the card, which stays
+  pinned at the top and would otherwise cover the checklist. The status bar
+  timer, the notices and the run note still use the step's raw text; see
+  `BACKLOG.md`.
 - A tick is a tick: a tick in the sidebar writes the checkbox through the same
   note-write path as every other write, then is handled exactly like a tick in
   the editor, so starting, timing and finishing a run work the same wherever the
@@ -450,7 +455,8 @@ sidebar on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   sidebar when its time is recorded.
 - The checklist being timed comes first and is marked. The others are sorted by
   note name, then by their order in the note.
-- Clicking a step's text jumps to its line; links inside it open their target.
+- Clicking a step's text, in the list or the run card, jumps to its line; links
+  inside it open their target.
 - Only the features the author used from the Checklist plugin are built; the
   rest are in `BACKLOG.md`.
 

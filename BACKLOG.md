@@ -34,6 +34,12 @@ decision rather than a silent resolve in a later PR.
 - Showing the last finished run's step times in the checklist sidebar. Today
   they vanish when the run ends (the reset unchecks the steps, and the run note
   opens); keeping them means remembering the last run or reading its run note.
+- Showing a step's rendered text outside the checklist sidebar. A step with a
+  Dataview inline query shows as code elsewhere. The run note comes first: the
+  query itself is written into it and runs again there, so `this` means the run
+  note and the result can change later; it should hold the result as it was at
+  check-off. After that the status bar timer and the notices. All of them need
+  the result as plain text, which Dataview can fill in late.
 - Mobile support. `isDesktopOnly` covers the whole plugin, so the timer would
   run on mobile too; mobile has no status bar, so pause/resume would live only
   in the sidebar; the incremental run note writes are untested on mobile.

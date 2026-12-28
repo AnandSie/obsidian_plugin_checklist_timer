@@ -109,6 +109,11 @@
 	font-weight: var(--font-semibold);
 	color: var(--text-normal);
 	overflow-wrap: anywhere;
+	cursor: pointer;
+	/* About five lines: the card stays pinned while scrolling, so a long query
+	   result would otherwise cover the checklist. */
+	max-height: 7.5em;
+	overflow-y: auto;
 }
 
 .checklist-timer-run-time {

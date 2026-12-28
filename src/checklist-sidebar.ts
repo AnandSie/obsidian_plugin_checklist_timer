@@ -107,6 +107,7 @@ export class ChecklistSidebarView extends ItemView {
 		this.stopTicker();
 		this.renderChild?.unload();
 		this.renderChild = null;
+		this.clearRunStep();
 	}
 
 	// On screen now: its sidebar is expanded and it is the tab shown there.
@@ -199,6 +200,7 @@ export class ChecklistSidebarView extends ItemView {
 
 		const root = this.contentEl;
 		const scrollTop = root.scrollTop;
+		this.clearRunStep();
 		root.empty();
 		root.addClass('checklist-timer-sidebar');
 		this.timeCells.clear();
@@ -235,6 +237,7 @@ export class ChecklistSidebarView extends ItemView {
 		this.headerTimeEl = null;
 		const run = this.host.sessionManager.getActiveRun();
 		if (!run) {
+			this.clearRunStep();
 			header.hide();
 			return;
 		}
@@ -261,7 +264,7 @@ export class ChecklistSidebarView extends ItemView {
 		});
 
 		const body = header.createDiv({ cls: 'checklist-timer-run-body' });
-		body.createDiv({ cls: 'checklist-timer-run-step', text: current?.text ?? '' });
+		body.appendChild(this.runStepEl(run.filePath, current));
 		this.headerTimeEl = body.createDiv({ cls: 'checklist-timer-run-time', text: current?.time ?? '' });
 
 		if (steps.length > 0) {
@@ -271,6 +274,30 @@ export class ChecklistSidebarView extends ItemView {
 			track.createDiv({ cls: 'checklist-timer-run-fill' }).style.width = `${Math.round((done / steps.length) * 100)}%`;
 			progress.createSpan({ cls: 'checklist-timer-run-count', text: `${done} of ${steps.length}` });
 		}
+	}
+
+	// The current step's text in the run card. Kept while only the card is
+	// redrawn, so a pause doesn't make it flicker or run its Dataview queries
+	// again. A full redraw draws it anew, like the list: Dataview doesn't update
+	// every kind of inline query on its own.
+	private runStep: { key: string; el: HTMLElement; child: Component } | null = null;
+
+	private runStepEl(path: string, step: SidebarStep | undefined): HTMLElement {
+		const key = step ? stepKey(path, step.line) : null;
+		if (this.runStep && this.runStep.key === key) return this.runStep.el;
+		this.clearRunStep();
+		const el = createDiv({ cls: 'checklist-timer-run-step' });
+		if (!step || key === null) return el;
+		const child = this.addChild(new Component());
+		this.runStep = { key, el, child };
+		el.addEventListener('click', (evt) => this.onTextClick(evt, path, step.line));
+		void this.renderStepText(el, path, step.text, child);
+		return el;
+	}
+
+	private clearRunStep(): void {
+		if (this.runStep) this.removeChild(this.runStep.child);
+		this.runStep = null;
 	}
 
 	// The running time in the run card, updated by the tick.
@@ -360,19 +387,23 @@ export class ChecklistSidebarView extends ItemView {
 		});
 
 		const textEl = row.createDiv({ cls: 'checklist-timer-step-text' });
-		await MarkdownRenderer.render(this.app, step.text, textEl, path, child);
-		// A single line renders inside a <p>; unwrap it so the text lines up
-		// with the checkbox.
-		const paragraph = textEl.querySelector(':scope > p');
-		if (paragraph && textEl.childElementCount === 1) {
-			paragraph.replaceWith(...Array.from(paragraph.childNodes));
-		}
+		await this.renderStepText(textEl, path, step.text, child);
 		textEl.addEventListener('click', (evt) => this.onTextClick(evt, path, step.line));
 
 		const time = row.createDiv({ cls: 'checklist-timer-step-time', text: step.time ?? '' });
 		time.toggleClass('is-live', step.live);
 		this.timeCells.set(stepKey(path, step.line), time);
 		this.flashIfRecent(row, stepKey(path, step.line));
+	}
+
+	private async renderStepText(textEl: HTMLElement, path: string, text: string, child: Component): Promise<void> {
+		await MarkdownRenderer.render(this.app, text, textEl, path, child);
+		// A single line renders inside a <p>; unwrap it so the text lines up with
+		// what is next to it (the checkbox, or the run card's time).
+		const paragraph = textEl.querySelector(':scope > p');
+		if (paragraph && textEl.childElementCount === 1) {
+			paragraph.replaceWith(...Array.from(paragraph.childNodes));
+		}
 	}
 
 	// Finds steps whose time was recorded since the last look.
