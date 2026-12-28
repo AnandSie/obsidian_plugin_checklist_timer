@@ -276,16 +276,20 @@ export class ChecklistSidebarView extends ItemView {
 	// The running time in the run card, updated by the tick.
 	private headerTimeEl: HTMLElement | null = null;
 
-	private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
+	private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLElement {
 		const button = parent.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': label } });
 		setIcon(button, icon);
 		button.addEventListener('click', onClick);
+		return button;
 	}
 
 	private async renderChecklist(root: HTMLElement, checklist: SidebarChecklist, child: Component): Promise<void> {
 		const el = root.createDiv({ cls: 'checklist-timer-checklist' });
 		if (checklist.hasRun) el.addClass('has-run');
-		const heading = el.createDiv({
+		// The reset button is the title's sibling, not its child: a click or key on
+		// the title collapses the checklist.
+		const titleRow = el.createDiv({ cls: 'checklist-timer-checklist-header' });
+		const heading = titleRow.createDiv({
 			cls: 'checklist-timer-checklist-title',
 			attr: { role: 'button', tabindex: '0' },
 		});
@@ -320,16 +324,20 @@ export class ChecklistSidebarView extends ItemView {
 			if (!evt.repeat) toggle();
 		});
 
+		// Before the steps, which render one by one: a title that narrowed only
+		// afterwards could wrap anew and move them.
+		this.renderReset(titleRow, checklist);
 		for (const step of checklist.steps) {
 			await this.renderStep(listEl, checklist.path, step, child);
 		}
-		if (checklist.steps.some((step) => step.checked)) this.renderReset(listEl, checklist);
 	}
 
-	private renderReset(listEl: HTMLElement, checklist: SidebarChecklist): void {
+	private renderReset(titleRow: HTMLElement, checklist: SidebarChecklist): void {
 		const label = checklist.hasRun ? 'Stop timer and reset checklist' : 'Reset checklist';
-		const actions = listEl.createDiv({ cls: 'checklist-timer-list-actions' });
-		this.iconButton(actions, 'rotate-ccw', label, () => void this.reset(checklist));
+		const button = this.iconButton(titleRow, 'rotate-ccw', label, () => void this.reset(checklist));
+		// Hidden rather than left out, so a long name doesn't wrap differently, and
+		// move the steps, once there is something to reset.
+		button.toggleClass('is-hidden', !checklist.steps.some((step) => step.checked));
 	}
 
 	private async renderStep(
