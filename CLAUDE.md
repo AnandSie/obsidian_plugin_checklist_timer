@@ -1,10 +1,12 @@
-# Checklist Timer
+# Checklist with Timer
 
-An Obsidian plugin that times each step of a recurring checklist (e.g. a weekly
-plan) so the bottleneck steps show up. It is a process-insight tool: not a
-Pomodoro timer, not billable-hours tracking. Desktop-only. Open source,
-published as a community plugin. Test in the dev vault `~/ObsidianDev`:
-`npm run vault` builds and installs the current checkout, worktrees included.
+An Obsidian plugin for recurring checklists (e.g. a weekly plan): it shows them
+in one sidebar, resets them when finished, and can time each step so the
+bottleneck steps show up. Checklists come first, timing is the optional extra:
+not a Pomodoro timer, not billable-hours tracking. The plugin id is
+`checklist-timer` and never changes. Desktop-only. Open source, published as a
+community plugin. Test in the dev vault `~/ObsidianDev`: `npm run vault` builds
+and installs the current checkout, worktrees included.
 
 ## Where to look
 

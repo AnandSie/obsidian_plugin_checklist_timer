@@ -366,7 +366,7 @@ export default class ChecklistTimerPlugin extends Plugin {
 	// item at all — not just an empty one). Mirrors the compact "⏱ item: time"
 	// shape of the per-item notices (see SessionManager), plus a trailing
 	// action icon (– ⏸ / – ▶) for what a click does (see formatStatusBar),
-	// instead of spelling out "Checklist timer: running" — one glance, not a
+	// instead of spelling out "Checklist with timer: running" — one glance, not a
 	// sentence.
 	private updateActiveTaskStatusBar() {
 		if (!this.settings.showActiveTaskTimer) {

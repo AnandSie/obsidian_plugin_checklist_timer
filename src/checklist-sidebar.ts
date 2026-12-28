@@ -412,7 +412,7 @@ export class ChecklistSidebarView extends ItemView {
 		if (!(file instanceof TFile)) return;
 		const done = await this.host.sessionManager.toggleStep(file, step.line, step.text);
 		if (!done) {
-			new Notice('Checklist timer: that step changed in the note; the sidebar is updated.');
+			new Notice('Checklist with timer: that step changed in the note; the sidebar is updated.');
 			await this.refresh();
 		}
 	}
@@ -422,7 +422,7 @@ export class ChecklistSidebarView extends ItemView {
 		if (!(file instanceof TFile)) return;
 		const texts = checklist.steps.map((step) => step.text);
 		const done = await this.host.sessionManager.resetChecklist(file, checklist.startLine, texts);
-		if (!done) new Notice('Checklist timer: that checklist changed in the note; the sidebar is updated.');
+		if (!done) new Notice('Checklist with timer: that checklist changed in the note; the sidebar is updated.');
 		await this.refresh();
 	}
 
