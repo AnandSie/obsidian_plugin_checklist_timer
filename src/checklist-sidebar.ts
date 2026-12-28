@@ -276,10 +276,11 @@ export class ChecklistSidebarView extends ItemView {
 	// The running time in the run card, updated by the tick.
 	private headerTimeEl: HTMLElement | null = null;
 
-	private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): void {
+	private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLElement {
 		const button = parent.createEl('button', { cls: 'clickable-icon', attr: { 'aria-label': label } });
 		setIcon(button, icon);
 		button.addEventListener('click', onClick);
+		return button;
 	}
 
 	private async renderChecklist(root: HTMLElement, checklist: SidebarChecklist, child: Component): Promise<void> {
@@ -326,12 +327,15 @@ export class ChecklistSidebarView extends ItemView {
 		for (const step of checklist.steps) {
 			await this.renderStep(listEl, checklist.path, step, child);
 		}
-		if (checklist.steps.some((step) => step.checked)) this.renderReset(titleRow, checklist);
+		this.renderReset(titleRow, checklist);
 	}
 
 	private renderReset(titleRow: HTMLElement, checklist: SidebarChecklist): void {
 		const label = checklist.hasRun ? 'Stop timer and reset checklist' : 'Reset checklist';
-		this.iconButton(titleRow, 'rotate-ccw', label, () => void this.reset(checklist));
+		const button = this.iconButton(titleRow, 'rotate-ccw', label, () => void this.reset(checklist));
+		// Hidden rather than left out, so a long name doesn't wrap differently, and
+		// move the steps, once there is something to reset.
+		button.toggleClass('is-hidden', !checklist.steps.some((step) => step.checked));
 	}
 
 	private async renderStep(

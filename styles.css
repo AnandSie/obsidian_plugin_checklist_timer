@@ -167,13 +167,12 @@
 	margin-bottom: var(--size-4-2);
 }
 
-/* The title and, once a step is checked, the reset button beside it. The
-   minimum height keeps the steps from moving when the button appears. */
+/* The title and, beside it, the reset button, which keeps its space while
+   there is nothing to reset. */
 .checklist-timer-checklist-header {
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-1);
-	min-height: 32px;
 	margin-bottom: var(--size-4-1);
 }
 
@@ -185,8 +184,9 @@
 	justify-content: center;
 }
 
+.checklist-timer-checklist-header .clickable-icon.is-hidden,
 .checklist-timer-checklist.is-collapsed .checklist-timer-checklist-header .clickable-icon {
-	display: none;
+	visibility: hidden;
 }
 
 .checklist-timer-checklist-title {
