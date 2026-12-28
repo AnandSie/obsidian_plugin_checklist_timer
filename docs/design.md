@@ -423,7 +423,11 @@ sidebar on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   tick happens. No Start button. A tick on a step whose line changed since the
   sidebar drew it is refused (with a notice) rather than ticking the wrong step.
 - Untimed checklists get the tick and the reset, but no timing or run note.
-- A checklist with at least one checked step has a reset button.
+- A checklist with at least one checked step has a reset button, at the top,
+  next to its title, and hidden while the checklist is collapsed. Rejected:
+  below the steps, where it is out of sight on a long checklist; and on a row of
+  its own above the steps, which would push them down under the pointer on the
+  first tick.
 - Times show only for the run in progress: recorded time for steps checked off,
   a running time for the current one. They vanish when the run ends; the run
   note (opened automatically) is where the result lives. Pause, resume and stop

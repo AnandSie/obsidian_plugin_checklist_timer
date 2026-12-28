@@ -1,6 +1,6 @@
 {
 	"name": "obsidian-checklist-timer",
-	"version": "1.6.1",
+	"version": "1.6.2",
 	"description": "Keep your recurring checklists in one sidebar, ready to reuse when finished, and time each step to see what takes longest.",
 	"main": "main.js",
 	"type": "module",
@@ -20,7 +20,7 @@
 		"@types/node": "^22.15.17",
 		"esbuild": "0.25.5",
 		"eslint": "^9.39.4",
-		"eslint-plugin-obsidianmd": "^0.4.0",
+		"eslint-plugin-obsidianmd": "^0.6.0",
 		"globals": "^17.6.0",
 		"jiti": "^2.6.1",
 		"obsidian": "^1.13.1",
