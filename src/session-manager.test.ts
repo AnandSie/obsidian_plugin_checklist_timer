@@ -288,7 +288,7 @@ describe('SessionManager — basic sequential timing', () => {
 		await manager.stopActiveSession();
 
 		assert.equal(vault.files.size, 0);
-		assert.ok(notices.includes('Checklist timer: stopped (no items timed).'));
+		assert.ok(notices.includes('Checklist with timer: stopped (no items timed).'));
 	});
 
 	it('finishing fires a single clickable notice with the duration and a longer timeout', async () => {
@@ -360,7 +360,7 @@ describe('SessionManager — basic sequential timing', () => {
 	it('stopActiveSession with no session running just notifies', async () => {
 		const { manager, notices } = makeManager(vault, clock);
 		await manager.stopActiveSession();
-		assert.deepEqual(notices, ['Checklist timer: no active timer.']);
+		assert.deepEqual(notices, ['Checklist with timer: no active timer.']);
 	});
 });
 
@@ -774,8 +774,8 @@ describe('SessionManager — pause and resume', () => {
 		manager.pauseSession();
 		manager.resumeSession();
 		assert.deepEqual(notices, [
-			'Checklist timer: no active timer to pause.',
-			'Checklist timer: no active timer to resume.',
+			'Checklist with timer: no active timer to pause.',
+			'Checklist with timer: no active timer to resume.',
 		]);
 	});
 
@@ -1532,7 +1532,7 @@ describe('SessionManager — start item is also the block’s last item', () => 
 		assert.equal(manager.getActiveTask(), null);
 		assert.ok(notices.includes('▶️ "Quick Task" started'));
 		assert.ok(
-			notices.includes('Checklist timer: stopped (no items timed).'),
+			notices.includes('Checklist with timer: stopped (no items timed).'),
 			'zero items were timed — starting and ending on the same item',
 		);
 	});
@@ -2845,6 +2845,6 @@ describe('SessionManager — reset, automatic and by hand', () => {
 	it('only notifies when there is no run to reset', async () => {
 		const { manager, notices } = makeManager(vault, clock);
 		await manager.resetActiveChecklist();
-		assert.deepEqual(notices, ['Checklist timer: no run in progress to reset.']);
+		assert.deepEqual(notices, ['Checklist with timer: no run in progress to reset.']);
 	});
 });

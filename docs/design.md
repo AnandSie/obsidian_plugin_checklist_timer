@@ -18,10 +18,13 @@ build there).
 
 ## What this is (and isn't)
 
-This is a **process-insight tool**, not a general time tracker:
+This is a **checklist plugin with an optional timer**, for checklists and
+processes you repeat (e.g. a weekly review):
 
-- It's for repeatable checklists/processes (e.g. a weekly review template) where
-  you want to see which steps eat the most time.
+- Checklists come first: the sidebar, ticking and resetting work without timing,
+  so someone who never times anything is a target user too.
+- Timing sets it apart from other checklist plugins. It is there for process
+  insight, to see which steps eat the most time, not as a general time tracker.
 - It is **not** a Pomodoro timer.
 - It is **not** an invoicing/billable-hours tool. (It _could_ be abused for
   that, but there are better tools for that job — not a design goal here.)
@@ -29,6 +32,12 @@ This is a **process-insight tool**, not a general time tracker:
   plugins to identify checklists. It has its own checklist sidebar, which
   replaces the Checklist plugin's sidebar on desktop: see
   `docs/adr/0001-own-checklist-sidebar.md`.
+
+It started as only a timer, named "Checklist Timer", and was renamed "Checklist
+with Timer" once it had its own sidebar and reset. Rejected: "Timed Checklists",
+because a timed checklist is only one kind of checklist (see `GLOSSARY.md`). The
+plugin id stays `checklist-timer`, as Obsidian doesn't allow changing it after
+release, and so do the CSS classes, code names and repo name.
 
 ## Core concept
 
@@ -406,7 +415,8 @@ sidebar on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   open, and the run card at the top shows the current step either way.
 - Step text is drawn by Obsidian's own Markdown renderer, not a bundled one, so
   post-processors run on it: Dataview inline queries render, which they don't in
-  the Checklist plugin's sidebar. Checklist Timer does not depend on Dataview.
+  the Checklist plugin's sidebar. Checklist with Timer does not depend on
+  Dataview.
 - A tick is a tick: a tick in the sidebar writes the checkbox through the same
   note-write path as every other write, then is handled exactly like a tick in
   the editor, so starting, timing and finishing a run work the same wherever the

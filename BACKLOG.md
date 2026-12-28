@@ -40,6 +40,9 @@ decision rather than a silent resolve in a later PR.
 
 ## Upkeep
 
+- Add a screenshot of the checklist sidebar, with a run going, to the README. It
+  has no images yet, and one picture shows "checklist with a timer" faster than
+  the text does. The author takes it in Obsidian.
 - Prune `docs/design.md` down to behaviour and the reasons behind it. Many
   bullets restate the code (the pause/resume bullet names `applyPauseOffset`,
   `pausedMs`, `lastEventTime`; parts of "Output / data storage" and "Bar chart

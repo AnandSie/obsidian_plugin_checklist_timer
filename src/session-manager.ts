@@ -258,12 +258,12 @@ export class SessionManager {
 	pauseSession() {
 		const session = this.activeSession;
 		if (!session) {
-			this.notify('Checklist timer: no active timer to pause.');
+			this.notify('Checklist with timer: no active timer to pause.');
 			return;
 		}
 		if (session.pausedAt !== null) {
 			this.notify(
-				`Checklist timer: "${session.title}" is already paused.`,
+				`Checklist with timer: "${session.title}" is already paused.`,
 				this.resultFileOptions(session),
 			);
 			return;
@@ -281,12 +281,12 @@ export class SessionManager {
 	resumeSession() {
 		const session = this.activeSession;
 		if (!session) {
-			this.notify('Checklist timer: no active timer to resume.');
+			this.notify('Checklist with timer: no active timer to resume.');
 			return;
 		}
 		if (session.pausedAt === null) {
 			this.notify(
-				`Checklist timer: "${session.title}" is not paused.`,
+				`Checklist with timer: "${session.title}" is not paused.`,
 				this.resultFileOptions(session),
 			);
 			return;
@@ -341,7 +341,7 @@ export class SessionManager {
 		if (session.renameNotified || writtenName === session.startWrittenName) return;
 		session.renameNotified = true;
 		this.notify(
-			`Checklist timer: you renamed "${session.title}" while it's being timed. This run keeps the old name.`,
+			`Checklist with timer: you renamed "${session.title}" while it's being timed. This run keeps the old name.`,
 			this.resultFileOptions(session),
 		);
 	}
@@ -460,7 +460,7 @@ export class SessionManager {
 				if (!state.shiftNotified) {
 					state.shiftNotified = true;
 					this.notify(
-						`Checklist timer: you changed "${session.title}" while it's being timed. The timer keeps going, but it can't follow changes. Better to edit the list after the run.`,
+						`Checklist with timer: you changed "${session.title}" while it's being timed. The timer keeps going, but it can't follow changes. Better to edit the list after the run.`,
 						this.resultFileOptions(session),
 					);
 				}
@@ -537,20 +537,20 @@ export class SessionManager {
 			if (session) {
 				if (isSameBlock) {
 					this.notify(
-						`Checklist timer: "${session.title}" is already being timed.`,
+						`Checklist with timer: "${session.title}" is already being timed.`,
 						this.resultFileOptions(session),
 					);
 					return null;
 				}
 				if (this.settings.autoSwitchSessions) {
 					this.notify(
-						`Checklist timer: starting a new checklist — stopping "${session.title}" first.`,
+						`Checklist with timer: starting a new checklist — stopping "${session.title}" first.`,
 						this.resultFileOptions(session),
 					);
 					stopping = this.closeRun('stopped');
 				} else {
 					this.notify(
-						`Checklist timer: "${session.title}" is already being timed — this checklist won't be tracked. Turn on auto-switch in settings to switch automatically instead.`,
+						`Checklist with timer: "${session.title}" is already being timed — this checklist won't be tracked. Turn on auto-switch in settings to switch automatically instead.`,
 						this.resultFileOptions(session),
 					);
 					return null;
@@ -577,7 +577,7 @@ export class SessionManager {
 		if (!session || !isSameBlock) {
 			if (session) {
 				this.notify(
-					`Checklist timer: not tracked — "${session.title}" is currently being timed.`,
+					`Checklist with timer: not tracked — "${session.title}" is currently being timed.`,
 					this.resultFileOptions(session),
 				);
 			}
@@ -657,7 +657,7 @@ export class SessionManager {
 
 	async stopActiveSession() {
 		if (!this.activeSession) {
-			this.notify('Checklist timer: no active timer.');
+			this.notify('Checklist with timer: no active timer.');
 			return;
 		}
 		const stopped = await this.closeRun('stopped');
@@ -679,7 +679,7 @@ export class SessionManager {
 	async resetActiveChecklist() {
 		const session = this.activeSession;
 		if (!session) {
-			this.notify('Checklist timer: no run in progress to reset.');
+			this.notify('Checklist with timer: no run in progress to reset.');
 			return;
 		}
 		const { startIndex } = session;
@@ -695,7 +695,7 @@ export class SessionManager {
 		);
 		if (!done) {
 			this.notify(
-				`Checklist timer: "${session.title}" changed in the note, so it wasn't reset. Timing continues.`,
+				`Checklist with timer: "${session.title}" changed in the note, so it wasn't reset. Timing continues.`,
 				this.resultFileOptions(session),
 			);
 		}
@@ -880,7 +880,7 @@ export class SessionManager {
 			return true;
 		} catch (err) {
 			this.notify(
-				`Checklist timer: failed to write to ${session.outputFile?.path ?? session.outputPath} (${String(err)})`,
+				`Checklist with timer: failed to write to ${session.outputFile?.path ?? session.outputPath} (${String(err)})`,
 				this.resultFileOptions(session),
 			);
 			return false;
@@ -954,10 +954,10 @@ export class SessionManager {
 	) {
 		const outputFile = session.outputFile;
 		if (!outputFile) {
-			this.notify('Checklist timer: stopped (no items timed).');
+			this.notify('Checklist with timer: stopped (no items timed).');
 		} else if (writeError !== null) {
 			this.notify(
-				`Checklist timer: failed to write total to ${outputFile.path} (${writeError})`,
+				`Checklist with timer: failed to write total to ${outputFile.path} (${writeError})`,
 				{ outputFile },
 			);
 		} else {
@@ -1009,7 +1009,7 @@ export class SessionManager {
 			return null;
 		}
 		if (!found) {
-			this.notify(`Checklist timer: "${file.basename}" changed in the note, so its checklist wasn't reset.`);
+			this.notify(`Checklist with timer: "${file.basename}" changed in the note, so its checklist wasn't reset.`);
 			return null;
 		}
 		// Record the reset as the baseline straight away. Otherwise that still
@@ -1053,11 +1053,11 @@ export class SessionManager {
 			});
 		} catch (err) {
 			if (before) this.recordSteps(file, before);
-			this.notify(`Checklist timer: failed to undo the reset in ${file.path} (${String(err)})`);
+			this.notify(`Checklist with timer: failed to undo the reset in ${file.path} (${String(err)})`);
 			return;
 		}
 		if (!restored) {
-			this.notify(`Checklist timer: "${file.basename}" moved or changed since the reset, so it can't be undone.`);
+			this.notify(`Checklist with timer: "${file.basename}" moved or changed since the reset, so it can't be undone.`);
 		}
 	}
 
@@ -1066,7 +1066,7 @@ export class SessionManager {
 	}
 
 	private notifyResetFailure(file: TFile, err: unknown) {
-		this.notify(`Checklist timer: failed to reset checklist in ${file.path} (${String(err)})`);
+		this.notify(`Checklist with timer: failed to reset checklist in ${file.path} (${String(err)})`);
 	}
 
 	// Shared write path for both the output note (appendItem/closeRun)
