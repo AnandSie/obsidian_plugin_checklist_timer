@@ -10,6 +10,7 @@ export default defineConfig(
 		'version-bump.mjs',
 		'run-tests.mjs',
 		'install-vault.mjs',
+		'obsidian-review',
 		'versions.json',
 		'main.js',
 		'package.json',

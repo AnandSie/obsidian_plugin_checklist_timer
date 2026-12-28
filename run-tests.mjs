@@ -11,14 +11,14 @@ function findTestFiles(dir) {
 		const path = join(dir, entry.name);
 		if (entry.isDirectory()) {
 			files.push(...findTestFiles(path));
-		} else if (entry.name.endsWith('.test.ts')) {
+		} else if (/\.test\.(ts|mjs)$/.test(entry.name)) {
 			files.push(path);
 		}
 	}
 	return files;
 }
 
-const testFiles = findTestFiles('src');
+const testFiles = ['src', 'obsidian-review'].flatMap(findTestFiles);
 const result = spawnSync('node', ['--import', 'tsx', '--test', ...testFiles], {
 	stdio: 'inherit',
 });
