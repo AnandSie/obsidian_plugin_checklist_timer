@@ -285,7 +285,10 @@ export class ChecklistSidebarView extends ItemView {
 	private async renderChecklist(root: HTMLElement, checklist: SidebarChecklist, child: Component): Promise<void> {
 		const el = root.createDiv({ cls: 'checklist-timer-checklist' });
 		if (checklist.hasRun) el.addClass('has-run');
-		const heading = el.createDiv({
+		// The reset button is the title's sibling, not its child: a click or key on
+		// the title collapses the checklist.
+		const titleRow = el.createDiv({ cls: 'checklist-timer-checklist-header' });
+		const heading = titleRow.createDiv({
 			cls: 'checklist-timer-checklist-title',
 			attr: { role: 'button', tabindex: '0' },
 		});
@@ -323,13 +326,12 @@ export class ChecklistSidebarView extends ItemView {
 		for (const step of checklist.steps) {
 			await this.renderStep(listEl, checklist.path, step, child);
 		}
-		if (checklist.steps.some((step) => step.checked)) this.renderReset(listEl, checklist);
+		if (checklist.steps.some((step) => step.checked)) this.renderReset(titleRow, checklist);
 	}
 
-	private renderReset(listEl: HTMLElement, checklist: SidebarChecklist): void {
+	private renderReset(titleRow: HTMLElement, checklist: SidebarChecklist): void {
 		const label = checklist.hasRun ? 'Stop timer and reset checklist' : 'Reset checklist';
-		const actions = listEl.createDiv({ cls: 'checklist-timer-list-actions' });
-		this.iconButton(actions, 'rotate-ccw', label, () => void this.reset(checklist));
+		this.iconButton(titleRow, 'rotate-ccw', label, () => void this.reset(checklist));
 	}
 
 	private async renderStep(

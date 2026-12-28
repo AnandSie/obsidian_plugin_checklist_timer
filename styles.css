@@ -167,12 +167,35 @@
 	margin-bottom: var(--size-4-2);
 }
 
+/* The title and, once a step is checked, the reset button beside it. The
+   minimum height keeps the steps from moving when the button appears. */
+.checklist-timer-checklist-header {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	min-height: 32px;
+	margin-bottom: var(--size-4-1);
+}
+
+.checklist-timer-checklist-header .clickable-icon {
+	flex: none;
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	justify-content: center;
+}
+
+.checklist-timer-checklist.is-collapsed .checklist-timer-checklist-header .clickable-icon {
+	display: none;
+}
+
 .checklist-timer-checklist-title {
+	flex: 1;
+	min-width: 0;
 	display: flex;
 	align-items: center;
 	gap: var(--size-4-2);
 	padding: var(--size-4-1);
-	margin-bottom: var(--size-4-1);
 	border-radius: var(--ct-row-radius);
 	font-size: var(--font-ui-medium);
 	font-weight: var(--font-bold);
@@ -239,11 +262,6 @@
 
 .checklist-timer-checklist.is-collapsed .checklist-timer-list {
 	display: none;
-}
-
-.checklist-timer-list-actions {
-	display: flex;
-	justify-content: flex-end;
 }
 
 .checklist-timer-step {

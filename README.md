@@ -56,8 +56,8 @@ unchecked, ready for next time. Turn off **Reset checklist when finished** to
 keep the check marks; a finished checklist then disappears from the sidebar,
 unless you turn on **Show completed checklists**.
 
-Reset a checklist you didn't finish with the reset button below it, shown once a
-step is checked. **Undo** in the notice puts the check marks back.
+Reset a checklist you didn't finish with the reset button next to its title,
+shown once a step is checked. **Undo** in the notice puts the check marks back.
 
 ## Time a checklist
 
