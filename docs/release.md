@@ -10,6 +10,12 @@ release.
   (bumps `package.json`/`package-lock.json` without creating a git tag) →
   `npm run version` (propagates that into `manifest.json` and adds a
   `versions.json` entry) → commit.
+- **Lint with Obsidian's newest rules before bumping.** Obsidian's scanner
+  follows the latest `eslint-plugin-obsidianmd`, so lint can pass here on an
+  older version and still get new findings there. Run
+  `npm install --no-save eslint-plugin-obsidianmd@latest`, then `npm run lint`,
+  then `npm ci` to go back. If it reports something new, fix it and update the
+  version in `package.json`.
 - **The bump lands through its own PR** ("Bump to X.Y.Z"), like every other
   change to `main`. Tag only after it is merged, on `origin/main`.
 - **`gh pr merge` in a worktree prints
