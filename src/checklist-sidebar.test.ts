@@ -73,6 +73,8 @@ describe('ChecklistSidebarView — run card', () => {
 	// The card's step is drawn without anything waiting for it.
 	const drawn = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+	// Compare elements with `===` in assert.ok, never with assert.equal: when that
+	// fails it prints the whole DOM and runs out of memory.
 	function find(selector: string): HTMLElement {
 		const el = view.contentEl.querySelector<HTMLElement>(selector);
 		assert.ok(el, `${selector} is not drawn`);
@@ -101,7 +103,6 @@ describe('ChecklistSidebarView — run card', () => {
 		await drawn();
 
 		assert.ok(find('.checklist-timer-sidebar-header').classList.contains('is-paused'));
-		// Not assert.equal: a failure would print the whole DOM and run out of memory.
 		assert.ok(find(CARD_STEP) === before, 'the step was drawn again');
 	});
 
@@ -131,6 +132,6 @@ describe('ChecklistSidebarView — run card', () => {
 		await view.refresh();
 
 		assert.equal(find('.checklist-timer-sidebar-header').hidden, true);
-		assert.equal(view.contentEl.querySelector(CARD_STEP), null);
+		assert.ok(view.contentEl.querySelector(CARD_STEP) === null, 'the step is still drawn');
 	});
 });

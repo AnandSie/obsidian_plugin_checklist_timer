@@ -3,8 +3,9 @@
 Review rules: apply every one to the diff. Run `npm run lint` and `npm test`
 first; what they enforce needs no review.
 
-Run `git fetch origin main`, then review the diff against `origin/main`. A local
-`main` can be behind, and then shows changes that are already merged.
+Get the diff with `git fetch origin main`, then `git diff origin/main...HEAD`. A
+local `main` can be behind, and two dots instead of three also show what others
+merged since the branch started.
 
 First read `BACKLOG.md`'s "Settled review findings": those were decided, so
 leave them be.
