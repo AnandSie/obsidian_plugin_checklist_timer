@@ -2387,6 +2387,20 @@ describe('SessionManager — getActiveRun (for the checklist sidebar)', () => {
 		assert.equal(manager.getActiveRun()?.currentIndex, 1);
 	});
 
+	it('goes back to a step that is unticked again, and says so', async () => {
+		const { manager, getStatusChangeCount } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		await manager.handleFileContent(file, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+		assert.equal(manager.getActiveRun()?.currentIndex, 2);
+		const before = getStatusChangeCount();
+		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [ ] Two\n- [ ] Three\n');
+
+		assert.equal(manager.getActiveRun()?.currentIndex, 1);
+		assert.ok(getStatusChangeCount() > before);
+	});
+
 	it('signals a status change on every timed check-off, so the sidebar refreshes its times', async () => {
 		const { manager, getStatusChangeCount } = makeManager(vault, clock);
 		const file = sourceFile('Week Plan.md');
@@ -2396,6 +2410,44 @@ describe('SessionManager — getActiveRun (for the checklist sidebar)', () => {
 		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
 
 		assert.ok(getStatusChangeCount() > afterStart);
+	});
+});
+
+describe('SessionManager — checkStep (a tick from the run card)', () => {
+	it('checks a step, times it, and never unchecks one that is already checked', async () => {
+		const vault = new FakeVault();
+		const clock = new FakeClock();
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		vault.disk.set(file.path, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.toggleStep(file, 1, 'Start');
+		clock.advance(4_000);
+
+		// The second one was clicked before the first was handled.
+		const ticks = await Promise.all([manager.toggleStep(file, 2, 'Two'), manager.checkStep(file, 2, 'Two')]);
+
+		assert.deepEqual(ticks, [true, true]);
+		assert.equal(vault.disk.get(file.path), '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+		assert.equal(manager.getActiveRun()?.currentIndex, 2);
+		assert.deepEqual(manager.getActiveRun()?.recorded, [{ index: 1, durationMs: 4_000 }]);
+
+		clock.advance(1_000);
+		await manager.checkStep(file, 3, 'Three');
+		assert.match(vault.findContent('Week Plan timing') ?? '', /- 00:00:01 - Three/);
+	});
+
+	it('times a step checked elsewhere that it had not seen yet, and refuses a changed one', async () => {
+		const vault = new FakeVault();
+		const clock = new FakeClock();
+		const { manager } = makeManager(vault, clock);
+		const file = sourceFile('Week Plan.md');
+		vault.disk.set(file.path, '#timed\n- [ ] Start\n- [ ] Two\n- [ ] Three\n');
+		await manager.toggleStep(file, 1, 'Start');
+		vault.disk.set(file.path, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
+
+		assert.equal(await manager.checkStep(file, 2, 'Two'), true);
+		assert.equal(manager.getActiveRun()?.currentIndex, 2);
+		assert.equal(await manager.checkStep(file, 3, 'Other'), false);
 	});
 });
 

@@ -14,7 +14,7 @@ import {
 import type { SessionManager } from './session-manager';
 import type { ChecklistTimerSettings } from './settings-schema';
 import { buildSidebar, SidebarChecklist, SidebarNote, SidebarStep } from './utils/sidebar-model';
-import { TickGuard } from './utils/tick-guard';
+import { ClickSpot, TickGuard } from './utils/tick-guard';
 
 // The checklist sidebar: every checklist in the vault, each under its own name
 // and collapsible, with the run's step times next to its steps. See
@@ -31,6 +31,11 @@ const FLASH_MS = 1_500;
 // Identifies a step across redraws: its note and line.
 function stepKey(path: string, line: number): string {
 	return `${path}:${line}`;
+}
+
+// Null for a click made with the keyboard, which has no meaningful position.
+function clickSpot(evt: MouseEvent): ClickSpot | null {
+	return evt.detail === 0 ? null : { x: evt.clientX, y: evt.clientY };
 }
 
 export interface ChecklistSidebarHost {
@@ -101,6 +106,19 @@ export class ChecklistSidebarView extends ItemView {
 		);
 		this.registerEvent(this.app.vault.on('delete', refresh));
 		this.registerEvent(this.app.vault.on('rename', refresh));
+		// Captured on the whole sidebar: once the run card moves on or disappears,
+		// the second click of a double-click can land on anything.
+		this.registerDomEvent(
+			this.contentEl,
+			'click',
+			(evt) => {
+				const spot = clickSpot(evt);
+				if (!spot || !this.cardTicks.isRepeat(spot, Date.now())) return;
+				evt.preventDefault();
+				evt.stopPropagation();
+			},
+			{ capture: true },
+		);
 		await this.refresh();
 	}
 
@@ -239,7 +257,6 @@ export class ChecklistSidebarView extends ItemView {
 		const run = this.host.sessionManager.getActiveRun();
 		if (!run) {
 			this.clearRunStep();
-			this.cardTicks.showsStep(null, Date.now());
 			header.hide();
 			return;
 		}
@@ -253,7 +270,6 @@ export class ChecklistSidebarView extends ItemView {
 			checklist?.name ?? this.notes.find((note) => note.path === run.filePath)?.title ?? run.filePath;
 		const steps = checklist?.steps ?? [];
 		const current = steps.find((step) => step.live);
-		this.cardTicks.showsStep(current ? stepKey(run.filePath, current.line) : null, Date.now());
 
 		const top = header.createDiv({ cls: 'checklist-timer-run-top' });
 		setIcon(top.createSpan({ cls: 'checklist-timer-run-icon' }), paused ? 'pause' : 'timer');
@@ -289,12 +305,12 @@ export class ChecklistSidebarView extends ItemView {
 			attr: { 'aria-label': 'Check off step' },
 		});
 		box.addEventListener('click', (evt) => {
-			if (!this.cardTicks.beginTick(Date.now())) {
+			if (!this.cardTicks.beginTick(clickSpot(evt))) {
 				evt.preventDefault();
 				return;
 			}
-			void this.toggle(path, step).finally(() => {
-				this.cardTicks.endTick();
+			void this.tick(path, step, 'check').finally(() => {
+				this.cardTicks.endTick(Date.now());
 				// The card has moved on to a new checkbox, unless the tick didn't go
 				// through: then this one is still there, and its step still open.
 				box.checked = false;
@@ -409,7 +425,7 @@ export class ChecklistSidebarView extends ItemView {
 			// Show the tick at once; the redraw after Obsidian re-reads the note
 			// confirms it (or undoes it, if the write was refused).
 			row.toggleClass('is-checked', box.checked);
-			void this.toggle(path, step);
+			void this.tick(path, step, 'toggle');
 		});
 
 		const textEl = row.createDiv({ cls: 'checklist-timer-step-text' });
@@ -472,10 +488,16 @@ export class ChecklistSidebarView extends ItemView {
 		row.addEventListener('animationend', end);
 	}
 
-	private async toggle(path: string, step: SidebarStep): Promise<void> {
+	// 'toggle' for the list, whose checkbox shows whether the step is checked;
+	// 'check' for the run card, whose checkbox only ever checks a step off.
+	private async tick(path: string, step: SidebarStep, action: 'toggle' | 'check'): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(path);
 		if (!(file instanceof TFile)) return;
-		const done = await this.host.sessionManager.toggleStep(file, step.line, step.text);
+		const { sessionManager } = this.host;
+		const done =
+			action === 'check'
+				? await sessionManager.checkStep(file, step.line, step.text)
+				: await sessionManager.toggleStep(file, step.line, step.text);
 		if (!done) {
 			new Notice('Checklist with timer: that step changed in the note; the sidebar is updated.');
 			await this.refresh();

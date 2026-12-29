@@ -3,6 +3,7 @@ import {
 	ChecklistBlock,
 	ChecklistItem,
 	resolveStartIndex,
+	checkStep,
 	toggleStep,
 	uncheckBlock,
 } from './utils/checklist';
@@ -479,7 +480,16 @@ export class SessionManager {
 			}
 		});
 
-		if (newlyChecked.length === 0) return;
+		if (newlyChecked.length === 0) {
+			const unticked = currentState.some((step, index) => !step.checked && previousState[index]?.checked);
+			if (unticked && this.activeSession && this.isRunOn(file, block.startLine)) {
+				// The unticked step may come before the current one, and so be the
+				// current step again.
+				this.activeSession.items = block.items;
+				this.onStatusChange();
+			}
+			return;
+		}
 		state.shiftNotified = false;
 
 		if (newlyChecked.length > 1 && undoesReset(previousState, state)) return;
@@ -616,7 +626,13 @@ export class SessionManager {
 	// on). Returns false, writing nothing, when the line no longer holds that
 	// step (the note changed after the sidebar last drew it).
 	async toggleStep(file: TFile, line: number, text: string): Promise<boolean> {
-		return this.enqueue(() => this.toggleStepNow(file, line, text));
+		return this.enqueue(() => this.changeStep(file, (current) => toggleStep(current, line, text)));
+	}
+
+	// A tick from the run card. Unlike toggleStep it never unchecks: the step may
+	// have been checked elsewhere just before the card caught up.
+	async checkStep(file: TFile, line: number, text: string): Promise<boolean> {
+		return this.enqueue(() => this.changeStep(file, (current) => checkStep(current, line, text)));
 	}
 
 	// One sidebar action at a time: each reads the note and writes it back, so
@@ -634,17 +650,17 @@ export class SessionManager {
 
 	private actionQueue: Promise<void> = Promise.resolve();
 
-	private async toggleStepNow(file: TFile, line: number, text: string): Promise<boolean> {
+	private async changeStep(file: TFile, change: (current: string) => string | null): Promise<boolean> {
 		let written: string | null = null;
 		await this.writeNoteContent(file, (current) => {
-			written = toggleStep(current, line, text);
+			written = change(current);
 			// The sidebar can tick a note this manager has never seen (no editor
 			// change or vault write since Obsidian started), so record the state
 			// before the tick as the baseline; otherwise the tick itself would
 			// become the baseline and never be timed. Done before returning,
 			// since the write can fire editor-change synchronously.
 			if (written !== null) this.seedBlockState(file, current);
-			return written;
+			return written === current ? null : written;
 		});
 		if (written === null) return false;
 		// In an open editor the write's own editor-change may already have
