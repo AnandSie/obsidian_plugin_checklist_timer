@@ -14,6 +14,7 @@ import {
 import type { SessionManager } from './session-manager';
 import type { ChecklistTimerSettings } from './settings-schema';
 import { buildSidebar, SidebarChecklist, SidebarNote, SidebarStep } from './utils/sidebar-model';
+import { TickGuard } from './utils/tick-guard';
 
 // The checklist sidebar: every checklist in the vault, each under its own name
 // and collapsible, with the run's step times next to its steps. See
@@ -228,8 +229,8 @@ export class ChecklistSidebarView extends ItemView {
 		this.syncTicker();
 	}
 
-	// The run card at the top: checklist, current step with its running time, how
-	// far along the run is, and pause/resume and stop.
+	// The run card at the top: checklist, current step with its checkbox and
+	// running time, how far along the run is, and pause/resume and stop.
 	private renderHeader(): void {
 		const header = this.contentEl.querySelector<HTMLElement>('.checklist-timer-sidebar-header');
 		if (!header) return;
@@ -238,6 +239,7 @@ export class ChecklistSidebarView extends ItemView {
 		const run = this.host.sessionManager.getActiveRun();
 		if (!run) {
 			this.clearRunStep();
+			this.cardTicks.showsStep(null, Date.now());
 			header.hide();
 			return;
 		}
@@ -251,6 +253,7 @@ export class ChecklistSidebarView extends ItemView {
 			checklist?.name ?? this.notes.find((note) => note.path === run.filePath)?.title ?? run.filePath;
 		const steps = checklist?.steps ?? [];
 		const current = steps.find((step) => step.live);
+		this.cardTicks.showsStep(current ? stepKey(run.filePath, current.line) : null, Date.now());
 
 		const top = header.createDiv({ cls: 'checklist-timer-run-top' });
 		setIcon(top.createSpan({ cls: 'checklist-timer-run-icon' }), paused ? 'pause' : 'timer');
@@ -264,6 +267,7 @@ export class ChecklistSidebarView extends ItemView {
 		});
 
 		const body = header.createDiv({ cls: 'checklist-timer-run-body' });
+		if (current) this.renderCardCheckbox(body, run.filePath, current);
 		body.appendChild(this.runStepEl(run.filePath, current));
 		this.headerTimeEl = body.createDiv({ cls: 'checklist-timer-run-time', text: current?.time ?? '' });
 
@@ -274,6 +278,28 @@ export class ChecklistSidebarView extends ItemView {
 			track.createDiv({ cls: 'checklist-timer-run-fill' }).style.width = `${Math.round((done / steps.length) * 100)}%`;
 			progress.createSpan({ cls: 'checklist-timer-run-count', text: `${done} of ${steps.length}` });
 		}
+	}
+
+	private cardTicks = new TickGuard();
+
+	private renderCardCheckbox(body: HTMLElement, path: string, step: SidebarStep): void {
+		const box = body.createEl('input', {
+			type: 'checkbox',
+			cls: 'task-list-item-checkbox',
+			attr: { 'aria-label': 'Check off step' },
+		});
+		box.addEventListener('click', (evt) => {
+			if (!this.cardTicks.beginTick(Date.now())) {
+				evt.preventDefault();
+				return;
+			}
+			void this.toggle(path, step).finally(() => {
+				this.cardTicks.endTick();
+				// The card has moved on to a new checkbox, unless the tick didn't go
+				// through: then this one is still there, and its step still open.
+				box.checked = false;
+			});
+		});
 	}
 
 	// The current step's text in the run card. Kept while only the card is

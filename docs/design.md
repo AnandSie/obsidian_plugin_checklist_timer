@@ -422,6 +422,14 @@ sidebar on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   pinned at the top and would otherwise cover the checklist. The status bar
   timer, the notices and the run note still use the step's raw text; see
   `BACKLOG.md`.
+- The run card has a checkbox for the current step, so a run can be worked
+  through from one spot without finding each step in the list. It sits left of
+  the step, as in the list. Rejected: a button next to pause and stop, where a
+  misclick ends the run. The next step appears under the pointer, so clicks are
+  ignored for half a second after the card moves on: a double-click would
+  otherwise check off that step too, with a time of about zero. The card has no
+  undo; a wrong tick is unticked in the list. When the current step can't be
+  found (lines were added above the checklist), there is no checkbox.
 - A tick is a tick: a tick in the sidebar writes the checkbox through the same
   note-write path as every other write, then is handled exactly like a tick in
   the editor, so starting, timing and finishing a run work the same wherever the
