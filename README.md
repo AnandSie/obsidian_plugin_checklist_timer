@@ -80,7 +80,8 @@ simply not timed:
 
 While a run is going, its checklist comes first in the sidebar. Each step
 already checked off shows its time, and the current step shows a running time.
-Pause, resume and stop sit at the top.
+The card at the top shows the current step: check it off there to move on to the
+next, or pause, resume or stop the timer.
 
 A run ends when the last item is checked off, or you stop it manually from the
 checklist sidebar or with the "Stop active timer" command, or reset its

@@ -31,6 +31,9 @@ closed or crashed while the run was going, so it never ended).
 step builds up time. A run can have any number of pauses; a pause is not a way
 for a run to end. Checking off the next step while paused ends the pause.
 
+**Run card** — the box at the top of the checklist sidebar during a run, showing
+the current step and its running time. _Avoid_: header, focus view.
+
 **Run note** — the note a run produces, holding each step's time and the run's
 totals. One run, one run note.
 

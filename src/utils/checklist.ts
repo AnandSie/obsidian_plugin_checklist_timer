@@ -115,6 +115,14 @@ export function toggleStepLine(line: string, expectedText: string): string | nul
 		: line.replace(/^(-\s\[)[xX](\])/, '$1 $2');
 }
 
+// Like toggleStep, but leaves a step that is already checked as it is.
+export function checkStep(content: string, line: number, expectedText: string): string | null {
+	const toggled = toggleStep(content, line, expectedText);
+	if (toggled === null) return null;
+	const wasChecked = CHECKLIST_LINE.exec(content.split('\n')[line] ?? '')?.[1] !== ' ';
+	return wasChecked ? content : toggled;
+}
+
 // toggleStepLine applied to a whole note; null when it refuses.
 export function toggleStep(content: string, line: number, expectedText: string): string | null {
 	const lines = content.split('\n');
