@@ -11,6 +11,7 @@ const { ChecklistSidebarView } = await import('./checklist-sidebar');
 const { TFile } = await import('obsidian');
 
 const CARD_STEP = '.checklist-timer-run-step';
+const CARD_BOX = '.checklist-timer-run-body input';
 const LIST_STEP = '.checklist-timer-step.is-current .checklist-timer-step-text';
 
 describe('ChecklistSidebarView — run card', () => {
@@ -19,6 +20,10 @@ describe('ChecklistSidebarView — run card', () => {
 	let content: string;
 	// Where a click went: a link's target, or the line jumped to.
 	let opened: (string | number)[];
+	// Ticks passed on, as `check 2` or `toggle 1` (the step's line).
+	let ticks: string[];
+	// What handling a tick from the card does to the run.
+	let onCheck: () => void;
 
 	beforeEach(async () => {
 		queryResults.clear();
@@ -33,6 +38,8 @@ describe('ChecklistSidebarView — run card', () => {
 			pausedAt: null,
 		};
 		opened = [];
+		ticks = [];
+		onCheck = () => {};
 		const file = Object.assign(new TFile(), { path: 'Week.md', basename: 'Week' });
 		const app = {
 			vault: {
@@ -55,7 +62,18 @@ describe('ChecklistSidebarView — run card', () => {
 		};
 		const host = {
 			settings: DEFAULT_SETTINGS,
-			sessionManager: { getActiveRun: () => run },
+			sessionManager: {
+				getActiveRun: () => run,
+				checkStep: async (_file: unknown, line: number) => {
+					ticks.push(`check ${line}`);
+					onCheck();
+					return true;
+				},
+				toggleStep: async (_file: unknown, line: number) => {
+					ticks.push(`toggle ${line}`);
+					return true;
+				},
+			},
 			isCollapsed: () => false,
 			setCollapsed() {},
 		};
@@ -125,6 +143,53 @@ describe('ChecklistSidebarView — run card', () => {
 			await drawn();
 			assert.equal(opened.at(-1), line);
 		}
+	});
+
+	const clickAt = (el: HTMLElement, x: number, y: number) =>
+		el.dispatchEvent(
+			new window.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y }),
+		);
+
+	it('checks off the current step, and ignores a second click on the next one', async () => {
+		onCheck = () => {
+			if (run) run = { ...run, currentIndex: 2 };
+			view.onRunChanged();
+		};
+		clickAt(find(CARD_BOX), 40, 80);
+		await drawn();
+		clickAt(find(CARD_BOX), 40, 80);
+		await drawn();
+
+		assert.deepEqual(ticks, ['check 2']);
+	});
+
+	it('ignores the second click when the run ended and the list took the card’s place', async () => {
+		onCheck = () => {
+			run = null;
+			view.onRunChanged();
+		};
+		clickAt(find(CARD_BOX), 40, 80);
+		await drawn();
+		clickAt(find('.checklist-timer-step input'), 41, 80);
+		clickAt(find('.checklist-timer-step input'), 40, 140);
+
+		assert.deepEqual(ticks, ['check 2', 'toggle 1'], 'only the click elsewhere counts');
+	});
+
+	it('clears the checkbox again when the tick changed nothing', async () => {
+		const box = find(CARD_BOX) as HTMLInputElement;
+		clickAt(box, 40, 80);
+		await drawn();
+
+		assert.equal(box.checked, false);
+	});
+
+	it('has no checkbox when the current step is not found', async () => {
+		content = `Added above\n${content}`;
+		await view.refresh();
+		await drawn();
+
+		assert.ok(view.contentEl.querySelector(CARD_BOX) === null);
 	});
 
 	it('is hidden once the run ends', async () => {

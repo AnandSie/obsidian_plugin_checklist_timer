@@ -2,12 +2,13 @@
 // tested without the app: obsidian-dom.ts makes `import ... from 'obsidian'`
 // resolve here. Only what the sidebar touches is implemented.
 
-type Options = { cls?: string; text?: string; attr?: Record<string, string> };
+type Options = { cls?: string; text?: string; type?: string; attr?: Record<string, string> };
 
 function make(tag: string, options: Options = {}): HTMLElement {
 	const el = document.createElement(tag);
 	if (options.cls) el.className = options.cls;
 	if (options.text !== undefined) el.textContent = options.text;
+	if (options.type) el.setAttribute('type', options.type);
 	for (const [name, value] of Object.entries(options.attr ?? {})) el.setAttribute(name, value);
 	return el;
 }
@@ -71,6 +72,15 @@ export class Component {
 	}
 
 	registerEvent(): void {}
+
+	registerDomEvent(
+		el: HTMLElement,
+		type: string,
+		callback: (evt: Event) => void,
+		options?: AddEventListenerOptions,
+	): void {
+		el.addEventListener(type, callback, options);
+	}
 }
 
 export class ItemView extends Component {
