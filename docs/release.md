@@ -3,6 +3,18 @@
 Learnings from publishing v1.0.0 onward. Read before any version bump or
 release.
 
+- **Read the last Obsidian review before bumping.**
+  `gh run list --workflow obsidian-review.yml -L 1`, then
+  `gh run view <id> --log-failed` if it failed. What it lists is still in the
+  code, so the next release gets the same result until it is fixed (1.7.1
+  shipped with 1.7.0's two warnings this way).
+- **Run a preview scan on `main` before bumping.** **Review branch** in
+  Obsidian's
+  [developer dashboard](https://community.obsidian.md/account/plugins/checklist-timer)
+  scans any branch, tag or commit without a release. It needs the maintainer's
+  login, so it can't run in CI: ask them for the result. After tagging, a fix
+  costs another version. A release that fails its review is removed from search
+  within 24 hours.
 - **Version bump order matters.** `version-bump.mjs` (run via `npm run version`)
   reads the _target_ version from `process.env.npm_package_version`, i.e. from
   `package.json`'s already-updated `version` field — it does not take a version
@@ -50,11 +62,9 @@ release.
   manifest schema — the sample template ships it blank. `authorUrl` and
   `fundingUrl` are optional; omit them entirely rather than leaving an empty
   string (we have no funding link, per "no monetization" in `docs/design.md`).
-- **Run a preview scan before publishing the draft.** Obsidian's
-  [developer dashboard](https://community.obsidian.md/account/plugins/checklist-timer)
-  can scan any branch, tag or commit without a release. It needs your login, so
-  it can't run in CI. A release that fails its review is removed from search
-  within 24 hours.
+- **The dashboard shows "No release matches your manifest version" while the
+  release is a draft.** `main` already has the new version by then. The banner
+  says nothing about the plugin's code; publishing the draft clears it.
 - **After a release, the "Obsidian review" workflow reads Obsidian's review**
   from the Scorecard tab of the
   [public plugin page](https://community.obsidian.md/plugins/checklist-timer#scorecard).
