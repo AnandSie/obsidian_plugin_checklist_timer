@@ -176,3 +176,8 @@ Reviewers: don't re-raise these.
   stale-step notice is a warning, so it ignores the Step notices setting.
 - `.prettierignore` lists `main.js`, `package-lock.json` and `dist` although
   only Markdown is checked: a cheap guard if the prettier glob ever widens.
+- Run card (#57): a few pixels of a checklist can show at the card's rounded top
+  corners while scrolling. Barely visible, left as it is.
+- Checklist sidebar (#57): without a run, checklists also stop 12px below the
+  top while scrolling. The space at the top is the same with and without a run
+  card.

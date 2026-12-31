@@ -11,7 +11,8 @@
 		"lint": "eslint . && prettier --check \"**/*.md\"",
 		"format:md": "prettier --write \"**/*.md\"",
 		"test": "node run-tests.mjs",
-		"vault": "npm run build && node install-vault.mjs"
+		"vault": "npm run build && node install-vault.mjs",
+		"css-variables": "node scripts/update-css-variables.mjs"
 	},
 	"keywords": [],
 	"license": "0-BSD",
