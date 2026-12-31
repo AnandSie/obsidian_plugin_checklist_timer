@@ -27,12 +27,21 @@
 /* Checklist sidebar (checklist-sidebar.ts). Roomier than the Checklist
    plugin's: larger rows and checkboxes, a card per checklist, the current
    step tinted, and a run card on top. Theme variables only, so it follows
-   light/dark and accent colours. */
+   light/dark and accent colours. Obsidian has no --interactive-accent-rgb, and
+   an undefined variable voids the whole declaration: for a see-through accent,
+   use color-mix(). */
 .checklist-timer-sidebar {
 	--ct-radius: var(--radius-l, 10px);
 	--ct-row-radius: var(--radius-m, 8px);
-	padding: var(--size-4-3) var(--size-4-3) var(--size-4-8);
 	font-size: var(--font-ui-medium);
+}
+
+/* The space at the top is a border, not padding: rows scroll through padding,
+   and would show above the pinned run card. The long selector outranks
+   Obsidian's own padding for a view. */
+.workspace-leaf-content .view-content.checklist-timer-sidebar {
+	padding: 0 var(--size-4-3) var(--size-4-8);
+	border-top: var(--size-4-3) solid transparent;
 }
 
 /* Run card */
@@ -43,10 +52,11 @@
 	padding: var(--size-4-3) var(--size-4-4) var(--size-4-4);
 	margin-bottom: var(--size-4-5);
 	border-radius: var(--ct-radius);
-	background:
-		linear-gradient(rgba(var(--interactive-accent-rgb), 0.14), rgba(var(--interactive-accent-rgb), 0.06)),
-		var(--background-primary);
-	border: 1px solid rgba(var(--interactive-accent-rgb), 0.35);
+	/* Separate from the tint: if that is ever invalid, the card stays solid
+	   and the checklists scrolling under it don't show through. */
+	background-color: var(--background-primary);
+	background-image: linear-gradient(color-mix(in srgb, var(--interactive-accent) 14%, transparent), color-mix(in srgb, var(--interactive-accent) 6%, transparent));
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 35%, transparent);
 	box-shadow: var(--shadow-s);
 }
 
@@ -295,7 +305,7 @@
 }
 
 .checklist-timer-step.is-current {
-	background-color: rgba(var(--interactive-accent-rgb), 0.12);
+	background-color: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
 	box-shadow: inset 3px 0 0 var(--interactive-accent);
 }
 
@@ -348,7 +358,7 @@
    is on screen. */
 @keyframes checklist-timer-recorded {
 	from {
-		background-color: rgba(var(--interactive-accent-rgb), 0.35);
+		background-color: color-mix(in srgb, var(--interactive-accent) 35%, transparent);
 	}
 	to {
 		background-color: transparent;
@@ -373,7 +383,7 @@
 
 .checklist-timer-step.is-recorded .checklist-timer-step-time {
 	animation: checklist-timer-recorded-time 0.6s ease-out;
-	background-color: rgba(var(--interactive-accent-rgb), 0.25);
+	background-color: color-mix(in srgb, var(--interactive-accent) 25%, transparent);
 	color: var(--text-accent);
 	font-weight: var(--font-semibold);
 }

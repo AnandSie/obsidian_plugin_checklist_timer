@@ -18,6 +18,15 @@ Read before touching check-off detection (`processBlock`) or any note write
 
 ## Fixed
 
+- **Checklists showed through the run card while scrolling.** `styles.css` built
+  its accent tints on `--interactive-accent-rgb`, which Obsidian doesn't define.
+  An undefined variable voids the whole declaration, so the card lost its solid
+  background along with its tint and border, and the current step's tint and the
+  flash on a recorded step never showed at all. Fix: `color-mix()` on
+  `--interactive-accent`, and the card's solid background is a declaration of
+  its own. Rows also showed in the space above the pinned card, because content
+  scrolls through a scroll container's padding; that space is now a transparent
+  border, which clips it.
 - **Cmd+Z after a finished run started a new run.** Undoing the automatic reset
   in the editor checks every step in one event, which read as check-offs: a run
   started and finished on the spot, and the list was reset again, so the undo
