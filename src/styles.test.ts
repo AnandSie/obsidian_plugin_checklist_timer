@@ -3,22 +3,22 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-const css = read('../styles.css');
+const css = read('../styles.css').replace(/\/\*[\s\S]*?\*\//g, ''); // without comments
 
 describe('styles.css', () => {
 	// An undefined variable voids the whole declaration without any warning.
 	it('uses only variables that Obsidian or styles.css itself defines', () => {
 		const defined = new Set([
 			...read('./mocks/obsidian-css-variables.txt').split('\n'),
-			...[...css.matchAll(/^\s*(--[\w-]+):/gm)].map((match) => match[1]),
+			...[...css.matchAll(/[{;\s](--[\w-]+)\s*:/g)].map((match) => match[1]),
 		]);
-		const used = new Set([...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((match) => match[1]));
+		const used = new Set([...css.matchAll(/var\(\s*(--[\w-]+)/gi)].map((match) => match[1]));
 
 		assert.ok(used.size > 0, 'styles.css uses variables');
 		assert.deepEqual(
 			[...used].filter((name) => !defined.has(name)),
 			[],
-			'undefined variables; if a newer Obsidian has them, run `npm run css-variables`',
+			'undefined variables; `npm run css-variables` adds those of a newer Obsidian, but older versions lack them',
 		);
 	});
 });

@@ -26,15 +26,18 @@ function outdatedPackages() {
 	const packagesIn = (path) => JSON.parse(readFileSync(path, 'utf8')).packages;
 	const locked = packagesIn('package-lock.json');
 	const installed = packagesIn(installedLock);
-	return Object.keys(locked[''].devDependencies).filter((name) => {
-		const path = `node_modules/${name}`;
-		return installed[path]?.version !== locked[path].version;
+	return Object.keys(locked).filter((path) => {
+		if (path === '') return false; // this project itself
+		// Packages for another platform are in the lockfile but not installed.
+		if (!installed[path]) return !locked[path].optional;
+		return installed[path].version !== locked[path].version;
 	});
 }
 
 const outdated = outdatedPackages();
 if (outdated.length > 0) {
-	console.error(`Missing or outdated: ${outdated.join(', ')}. Run \`npm ci\` first.`);
+	const more = outdated.length > 5 ? ` and ${outdated.length - 5} more` : '';
+	console.error(`Missing or outdated: ${outdated.slice(0, 5).join(', ')}${more}. Run \`npm ci\` first.`);
 	process.exit(1);
 }
 
