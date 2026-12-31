@@ -1,4 +1,4 @@
-import './test-support/obsidian-dom';
+import './mocks/obsidian-dom';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'fs';
@@ -6,7 +6,7 @@ import type { WorkspaceLeaf } from 'obsidian';
 import type { ChecklistSidebarHost, ChecklistSidebarView as View } from './checklist-sidebar';
 import type { ActiveRun } from './session-manager';
 import { DEFAULT_SETTINGS } from './settings-schema';
-import { queryResults } from './test-support/obsidian-stub';
+import { queryResults } from './mocks/obsidian-stub';
 
 const { ChecklistSidebarView } = await import('./checklist-sidebar');
 const { TFile } = await import('obsidian');

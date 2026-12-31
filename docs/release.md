@@ -16,6 +16,12 @@ release.
   `npm install --no-save eslint-plugin-obsidianmd@latest`, then `npm run lint`,
   then `npm ci` to go back. If it reports something new, fix it and update the
   version in `package.json`.
+- **A clean lint doesn't guarantee a clean scan.** Lint leaves more test folders
+  alone than the scanner does. The scanner skips `*.test.*` and `*.spec.*` files
+  and the folders `test`, `tests`, `__tests__`, `mocks`, `__mocks__` and
+  `testUtils*`; anything else is judged as plugin code. That is why the
+  stand-ins for Obsidian and the browser are in `src/mocks`: in
+  `src/test-support`, lint was silent but the scan of 1.7.0 gave two warnings.
 - **The bump lands through its own PR** ("Bump to X.Y.Z"), like every other
   change to `main`. Tag only after it is merged, on `origin/main`.
 - **`gh pr merge` in a worktree prints
@@ -62,8 +68,10 @@ release.
   also change between releases. Silent means passed with nothing new; otherwise
   the run fails, so GitHub emails you:
   - **"needs a look"**: the result isn't "Passed", or there is a new finding.
-    Fix it, or add it to `obsidian-review/accepted-findings.json` with a reason.
-    A finding is matched on its text and file, not its line.
+    Fix it. A finding that leaves the result at "Passed" can also be added to
+    `obsidian-review/accepted-findings.json` with a reason; one that lowers the
+    result keeps failing the check even then. A finding is matched on its text
+    and file, not its line.
   - **"couldn't check"**: after 5 hours there was still no readable review of
     the latest release. Look at the page yourself, or run the workflow again. If
     this keeps happening, the page has probably changed: there is no official
