@@ -202,16 +202,32 @@ describe('ChecklistSidebarView — run card', () => {
 	});
 });
 
-// The card is pinned while the checklists scroll under it, so it must be solid.
+// The card is pinned while the checklists scroll under it, so nothing may show
+// through it or above it.
 describe('styles.css — run card', () => {
 	const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
+	// The declarations of the rule with exactly this selector.
+	function declarations(selector: string): string {
+		const start = css.indexOf(`\n${selector} {`);
+		assert.notEqual(start, -1, `styles.css has a rule for ${selector}`);
+		return css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
+	}
+
 	it('has a solid background, apart from its tint', () => {
-		const card = /\n\.checklist-timer-sidebar-header \{([^}]*)\}/.exec(css)?.[1] ?? '';
-		assert.match(card, /background-color: var\(--background-primary\);/);
+		assert.match(
+			declarations('.checklist-timer-sidebar-header'),
+			/background-color: var\(--background-primary\);/,
+		);
 	});
 
-	it('uses no accent variable that Obsidian leaves undefined', () => {
+	it('clips the checklists above it: the space there is a border, not padding', () => {
+		const view = declarations('.workspace-leaf-content .view-content.checklist-timer-sidebar');
+		assert.match(view, /\tpadding: 0 /);
+		assert.match(view, /\tborder-top: \S+ solid transparent;/);
+	});
+
+	it('does not use --interactive-accent-rgb, which Obsidian leaves undefined', () => {
 		assert.doesNotMatch(css, /var\(--interactive-accent-rgb/);
 	});
 });
