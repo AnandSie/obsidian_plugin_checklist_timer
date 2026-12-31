@@ -1,4 +1,4 @@
-import { readdirSync } from 'fs';
+import { existsSync, readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { spawnSync } from 'child_process';
 
@@ -16,6 +16,29 @@ function findTestFiles(dir) {
 		}
 	}
 	return files;
+}
+
+// A worktree's node_modules can be older than its lockfile. A test file whose
+// package is missing then fails to load, which reads like a failing test.
+function outdatedPackages() {
+	const installedLock = join('node_modules', '.package-lock.json');
+	if (!existsSync(installedLock)) return ['node_modules'];
+	const packagesIn = (path) => JSON.parse(readFileSync(path, 'utf8')).packages;
+	const locked = packagesIn('package-lock.json');
+	const installed = packagesIn(installedLock);
+	return Object.keys(locked).filter((path) => {
+		if (path === '') return false; // this project itself
+		// Packages for another platform are in the lockfile but not installed.
+		if (!installed[path]) return !locked[path].optional;
+		return installed[path].version !== locked[path].version;
+	});
+}
+
+const outdated = outdatedPackages();
+if (outdated.length > 0) {
+	const more = outdated.length > 5 ? ` and ${outdated.length - 5} more` : '';
+	console.error(`Missing or outdated: ${outdated.slice(0, 5).join(', ')}${more}. Run \`npm ci\` first.`);
+	process.exit(1);
 }
 
 const testFiles = ['src', 'obsidian-review'].flatMap(findTestFiles);

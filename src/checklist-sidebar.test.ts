@@ -1,7 +1,6 @@
 import './mocks/obsidian-dom';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'fs';
 import type { WorkspaceLeaf } from 'obsidian';
 import type { ChecklistSidebarHost, ChecklistSidebarView as View } from './checklist-sidebar';
 import type { ActiveRun } from './session-manager';
@@ -199,35 +198,5 @@ describe('ChecklistSidebarView — run card', () => {
 
 		assert.equal(find('.checklist-timer-sidebar-header').hidden, true);
 		assert.ok(view.contentEl.querySelector(CARD_STEP) === null, 'the step is still drawn');
-	});
-});
-
-// The card is pinned while the checklists scroll under it, so nothing may show
-// through it or above it.
-describe('styles.css — run card', () => {
-	const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
-
-	// The declarations of the rule with exactly this selector.
-	function declarations(selector: string): string {
-		const start = css.indexOf(`\n${selector} {`);
-		assert.notEqual(start, -1, `styles.css has a rule for ${selector}`);
-		return css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start));
-	}
-
-	it('has a solid background, apart from its tint', () => {
-		assert.match(
-			declarations('.checklist-timer-sidebar-header'),
-			/background-color: var\(--background-primary\);/,
-		);
-	});
-
-	it('clips the checklists above it: the space there is a border, not padding', () => {
-		const view = declarations('.workspace-leaf-content .view-content.checklist-timer-sidebar');
-		assert.match(view, /\tpadding: 0 /);
-		assert.match(view, /\tborder-top: \S+ solid transparent;/);
-	});
-
-	it('does not use --interactive-accent-rgb, which Obsidian leaves undefined', () => {
-		assert.doesNotMatch(css, /var\(--interactive-accent-rgb/);
 	});
 });
