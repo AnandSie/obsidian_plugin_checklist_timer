@@ -20,8 +20,14 @@ export interface WrittenTarget {
 // Each part needs its unit: a bare "15" isn't guessed to mean minutes.
 const TIME = /^(?:(\d+)h)?(?:(\d+)m)?$/;
 
+// The tag from the settings as it has to stand in a note, also when it was
+// typed there without its # or with the slash.
+function asTag(setting: string): string {
+	return `#${setting.replace(/^#+|\/+$/g, '')}`;
+}
+
 export function parseTarget(tagLine: string, targetTag: string): WrittenTarget {
-	const tag = targetTag.toLowerCase();
+	const tag = asTag(targetTag).toLowerCase();
 	const written = tagsIn(tagLine).find((found) => {
 		const lower = found.toLowerCase();
 		return lower === tag || lower.startsWith(`${tag}/`);
@@ -37,7 +43,7 @@ export function parseTarget(tagLine: string, targetTag: string): WrittenTarget {
 export function targetProblem(tagLine: string, timed: boolean, tags: { targetTag: string; timedTag: string }): string | null {
 	const { written, time } = parseTarget(tagLine, tags.targetTag);
 	if (!written) return null;
-	if (!time) return `Can't read ${written}, write it like ${tags.targetTag}/15m`;
+	if (!time) return `Can't read ${written}, write it like ${asTag(tags.targetTag)}/15m`;
 	return timed ? null : `${written} only works together with ${tags.timedTag}`;
 }
 

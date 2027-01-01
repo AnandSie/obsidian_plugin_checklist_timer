@@ -35,6 +35,16 @@ describe('parseTarget', () => {
 		assert.equal(parseTarget('#Timed #goal/5m', '#Goal').time?.label, '5m');
 		assert.equal(parseTarget('#Timed #target/5m', '#Goal').written, '');
 	});
+
+	it('takes the tag from the settings with or without its # and a slash at the end', () => {
+		for (const tag of ['goal', '#goal/', 'Goal/']) {
+			assert.equal(parseTarget('#Timed #goal/5m', tag).time?.label, '5m', tag);
+			assert.equal(
+				targetProblem('#Timed #goal/5', true, { targetTag: tag, timedTag: '#Timed' }),
+				`Can't read #goal/5, write it like ${tag === 'Goal/' ? '#Goal' : '#goal'}/15m`,
+			);
+		}
+	});
 });
 
 describe('targetProblem', () => {

@@ -224,6 +224,7 @@ describe('ChecklistSidebarView — run card', () => {
 		content = content.replace('#timed', '#timed #target/15m');
 		await view.refresh();
 		assert.equal(find('.checklist-timer-checklist-target').textContent, '15m');
+		assert.equal(find('.checklist-timer-checklist-target').getAttribute('aria-label'), 'Target time: 15m');
 	});
 
 	it('is hidden once the run ends', async () => {

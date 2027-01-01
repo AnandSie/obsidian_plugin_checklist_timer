@@ -99,6 +99,8 @@ interface ActiveSession {
 	retargetNotified: boolean;
 	// Whether the notice for passing the target was shown.
 	targetPassed: boolean;
+	// No step is being timed any more; the run ends once the last one is written.
+	lastStepDone: boolean;
 	// Where the run note goes if that name is free; see createRunNote. The
 	// note's actual path is outputFile.path.
 	outputPath: string;
@@ -391,16 +393,19 @@ export class SessionManager {
 	}
 
 	// Time the run has been going, without pauses, including the step being
-	// timed. Right after a check-off this equals the sum of the recorded steps.
+	// timed. Right after a check-off this equals the sum of the recorded steps,
+	// and after the last one it stays that, however long writing it takes.
 	private activeMs(session: ActiveSession): number {
-		return (session.pausedAt ?? this.now()) - session.startTime - session.pausedMs;
+		const until = session.lastStepDone ? session.lastEventTime : (session.pausedAt ?? this.now());
+		return until - session.startTime - session.pausedMs;
 	}
 
 	// Whether the run can still pass its target, so main.ts only keeps checking
 	// while there is something to wait for.
 	awaitsTarget(): boolean {
 		const session = this.activeSession;
-		return session !== null && session.target !== null && !session.targetPassed && session.pausedAt === null;
+		if (!session?.target || session.targetPassed || session.lastStepDone) return false;
+		return session.pausedAt === null;
 	}
 
 	// Says so, once, when the run has gone past its target. Called every second.
@@ -671,6 +676,8 @@ export class SessionManager {
 		session.items = block.items;
 		session.renameNotified = false;
 		session.retargetNotified = false;
+		session.lastStepDone =
+			index === block.items.length - 1 || !block.items.some((other, i) => i > startIndex && !other.checked);
 		this.onStatusChange();
 
 		const wrote = await this.appendItem(session, item.text, duration);
@@ -831,6 +838,7 @@ export class SessionManager {
 			startWrittenTarget: target.written,
 			retargetNotified: false,
 			targetPassed: false,
+			lastStepDone: false,
 			outputPath: this.resolveOutputPath(file.basename, fileListName),
 			outputFile: null,
 			noteHidden: false,
@@ -996,9 +1004,10 @@ export class SessionManager {
 		if (!session || session !== this.activeSession) return null;
 		// Before waiting for writes below. A stopped run counts the step it was
 		// stopped in, whose time isn't recorded: giving up past the target is a miss.
+		const completed = reason === 'completed';
+		if (completed) session.lastStepDone = true;
 		const activeMs = this.activeMs(session);
 		const { target } = session;
-		const completed = reason === 'completed';
 		this.activeSession = null;
 		this.onStatusChange();
 

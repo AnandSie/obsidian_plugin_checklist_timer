@@ -222,7 +222,7 @@ How often each checklist met its target:
 TABLE length(filter(rows, (r) => r.target_met)) AS met, length(rows) AS runs
 FROM "<folder>"
 WHERE target_met != null
-GROUP BY source
+GROUP BY [source, list_name] AS checklist
 ```
 
 Replace `<folder>` with your output folder, or drop the `FROM` line to search
@@ -233,9 +233,10 @@ checklist's file name, which is handy for grouping runs of several checklists.
 
 - **Checklist tag** — marks a list as a checklist for the sidebar (default
   `#checklist`, matched case-insensitively).
-- **Step notices** — when the notices for a run starting, each step's time,
-  pause and resume appear: when the sidebar is hidden (default; it shows the
-  same), always, or never. The finish notice and warnings always appear.
+- **Step notices** — when the notices for a run starting, each step's time, a
+  target time passing, pause and resume appear: when the sidebar is hidden
+  (default; it shows the same), always, or never. The finish notice and warnings
+  always appear.
 - **Show completed checklists** — keep fully checked checklists in the sidebar
   (default off).
 - **Timed checklist tag** — marks a checklist as timed (default `#Timed`,
@@ -244,7 +245,7 @@ checklist's file name, which is handy for grouping runs of several checklists.
   `#Start`, matched case-insensitively).
 - **Target time tag** — with a time after it, sets how long a run of a timed
   checklist should take at most (default `#target`, as in `#target/15m`, matched
-  case-insensitively).
+  case-insensitively; the `#` may be left out here).
 - **Auto-switch between checklists** — automatically stop-and-switch when a
   second timed checklist is started while one is running, instead of blocking it
   (default on).

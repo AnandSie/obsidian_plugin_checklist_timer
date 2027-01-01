@@ -403,7 +403,7 @@ export class ChecklistSidebarView extends ItemView {
 			heading.createSpan({
 				cls: 'checklist-timer-checklist-target',
 				text: checklist.target,
-				attr: { 'aria-label': 'Target time' },
+				attr: { 'aria-label': `Target time: ${checklist.target}` },
 			});
 		}
 		const open = checklist.steps.filter((step) => !step.checked).length;

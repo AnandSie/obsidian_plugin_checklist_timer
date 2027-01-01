@@ -510,13 +510,13 @@ sidebar on desktop; why is in `docs/adr/0001-own-checklist-sidebar.md`.
   finished checklists are blank again, so this mostly matters with it off.
 - Notices: Obsidian shows them top-right, where the sidebar sits, and has no API
   to move them (a CSS override would move every plugin's notices). So the
-  routine ones (run started, a step's time, paused, resumed) follow a **Step
-  notices** setting: by default they appear only while the sidebar isn't on
-  screen, since it shows the same; _Always_ and _Never_ are the other choices.
-  The finish notice and warnings always appear: the finish notice is the way to
-  the result, and without warnings a check-off that wasn't timed would go
-  unnoticed. Instead of the step notice, a step's row flashes briefly in the
-  sidebar when its time is recorded.
+  routine ones (run started, a step's time, target passed, paused, resumed)
+  follow a **Step notices** setting: by default they appear only while the
+  sidebar isn't on screen, since it shows the same; _Always_ and _Never_ are the
+  other choices. The finish notice and warnings always appear: the finish notice
+  is the way to the result, and without warnings a check-off that wasn't timed
+  would go unnoticed. Instead of the step notice, a step's row flashes briefly
+  in the sidebar when its time is recorded.
 - The checklist being timed comes first and is marked. The others are sorted by
   note name, then by their order in the note.
 - Clicking a step's text, in the list or the run card, jumps to its line; links

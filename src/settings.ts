@@ -40,7 +40,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Step notices',
-				desc: "Notices for a run starting, each step's time, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
+				desc: "Notices for a run starting, each step's time, a target time passing, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
 				control: {
 					type: 'dropdown',
 					key: 'stepNotices',
@@ -267,7 +267,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName('Step notices')
 			.setDesc(
-				"Notices for a run starting, each step's time, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
+				"Notices for a run starting, each step's time, a target time passing, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
 			)
 			.addDropdown((dropdown) =>
 				dropdown

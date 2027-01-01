@@ -15,8 +15,8 @@ export interface ChecklistTimerSettings {
 	// When false (default), a checklist whose steps are all checked drops out
 	// of the checklist sidebar, as in the Checklist plugin.
 	showCompletedChecklists: boolean;
-	// When the routine notices (run started, a step's time, paused, resumed)
-	// appear. Default 'sidebar-hidden': the checklist sidebar shows the same
+	// When the routine notices (run started, a step's time, target passed,
+	// paused, resumed) appear. Default 'sidebar-hidden': the checklist sidebar shows the same
 	// thing, and the notices appear in the same top-right corner it sits in.
 	stepNotices: StepNotices;
 	// A checklist is timed when the line immediately above it contains this

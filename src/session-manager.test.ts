@@ -2344,6 +2344,27 @@ describe('SessionManager — target time', () => {
 		assert.ok(finish(notices)?.includes('finished in 00:15:00, target met —'), finish(notices));
 	});
 
+	it('doesn’t count the time it takes to write the last step', async () => {
+		const { manager, notices } = await start();
+		clock.advance(5 * MIN);
+		await manager.handleFileContent(file, render(2));
+
+		let release = () => {};
+		vault.gate = new Promise((resolve) => (release = resolve));
+		clock.advance(10 * MIN);
+		const finishing = manager.handleFileContent(file, render(3));
+		await new Promise((resolve) => setImmediate(resolve));
+		clock.advance(5_000);
+		assert.ok(!manager.awaitsTarget());
+		manager.checkTarget();
+		release();
+		await finishing;
+
+		assert.deepEqual([property('total'), property('target_met')], ['00:15:00', 'true']);
+		assert.ok(finish(notices)?.includes('target met'), finish(notices));
+		assert.ok(!notices.some((n) => n.includes('target passed')), notices.join());
+	});
+
 	it('leaves the tag out of the checklist’s name', async () => {
 		const { notices } = await start();
 		assert.ok(notices.includes('▶️ "Daily - Startup" started'), notices.join());
