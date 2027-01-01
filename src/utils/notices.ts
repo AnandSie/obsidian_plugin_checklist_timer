@@ -1,7 +1,7 @@
 import type { StepNotices } from '../settings-schema';
 
 // Whether a notice appears. Routine notices (run started, a step's time,
-// paused, resumed) follow the stepNotices setting; everything else (the
+// target passed, paused, resumed) follow the stepNotices setting; everything else (the
 // finish notice, warnings) always appears.
 export function shouldShowNotice(routine: boolean, setting: StepNotices, sidebarVisible: boolean): boolean {
 	if (!routine) return true;

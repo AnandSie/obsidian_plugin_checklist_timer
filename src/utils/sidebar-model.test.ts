@@ -1,9 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSidebar } from './sidebar-model';
+import { buildSidebar, runTarget } from './sidebar-model';
 import type { ActiveRun } from '../session-manager';
 
-const OPTS = { checklistTag: '#checklist', timedTag: '#timed', showCompleted: true };
+const OPTS = { checklistTag: '#checklist', timedTag: '#timed', targetTag: '#target', showCompleted: true };
 
 describe('buildSidebar', () => {
 	it('sorts checklists by note name, and leaves out notes without one', () => {
@@ -30,6 +30,19 @@ describe('buildSidebar', () => {
 		]);
 	});
 
+	it('says why a target time does nothing', () => {
+		const content = '#timed #target/15 A\n- [ ] A\n\n#checklist #target/15m B\n- [ ] B\n\n#timed #target/15m C\n- [ ] C\n';
+		const checklists = buildSidebar([{ path: 'a.md', title: 'Alpha', content }], OPTS, null, 0);
+		assert.deepEqual(
+			checklists.map((c) => c.targetProblem),
+			["Can't read #target/15, write it like #target/15m", '#target/15m only works together with #timed', null],
+		);
+		assert.deepEqual(
+			checklists.map((c) => c.target),
+			[null, null, '15m'],
+		);
+	});
+
 	it('puts the checklist of the run in progress first and marks it', () => {
 		const run: ActiveRun = {
 			filePath: 'z.md',
@@ -38,6 +51,9 @@ describe('buildSidebar', () => {
 			currentIndex: 1,
 			currentStartTime: 0,
 			pausedAt: null,
+			startIndex: 0,
+			target: null,
+			activeSince: 0,
 		};
 		const checklists = buildSidebar(
 			[
@@ -66,6 +82,9 @@ describe('buildSidebar', () => {
 			currentIndex: 1,
 			currentStartTime: 0,
 			pausedAt: null,
+			startIndex: 0,
+			target: null,
+			activeSince: 0,
 		};
 		const checklists = buildSidebar(
 			[
@@ -101,6 +120,9 @@ describe('buildSidebar', () => {
 			currentIndex: 2,
 			currentStartTime: 65_000,
 			pausedAt: null,
+			startIndex: 0,
+			target: null,
+			activeSince: 0,
 		};
 		const steps = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 75_000)[0]?.steps;
 
@@ -124,6 +146,9 @@ describe('buildSidebar', () => {
 			currentIndex: 1,
 			currentStartTime: 0,
 			pausedAt: 3_000,
+			startIndex: 0,
+			target: null,
+			activeSince: 0,
 		};
 		const steps = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 60_000)[0]?.steps;
 
@@ -139,6 +164,9 @@ describe('buildSidebar', () => {
 			currentIndex: 1,
 			currentStartTime: 0,
 			pausedAt: null,
+			startIndex: 0,
+			target: null,
+			activeSince: 0,
 		};
 		const other = buildSidebar([{ path: 'w.md', title: 'W', content }], OPTS, run, 5_000)[1];
 
@@ -156,6 +184,9 @@ describe('buildSidebar', () => {
 			currentIndex: 1,
 			currentStartTime: 0,
 			pausedAt: null,
+			startIndex: 0,
+			target: null,
+			activeSince: 0,
 		};
 		const steps = buildSidebar(
 			[{ path: 'w.md', title: 'W', content: '#timed\n- [x] Start\n- [ ] Two\n' }],
@@ -210,6 +241,9 @@ describe('buildSidebar', () => {
 				currentIndex: null,
 				currentStartTime: 0,
 				pausedAt: null,
+				startIndex: 0,
+				target: null,
+				activeSince: 0,
 			};
 			const checklists = buildSidebar(
 				[{ path: 'w.md', title: 'W', content: '#timed\n- [x] Start\n- [x] Last\n' }],
@@ -220,5 +254,51 @@ describe('buildSidebar', () => {
 
 			assert.equal(checklists.length, 1);
 		});
+	});
+});
+
+describe('runTarget', () => {
+	const MIN = 60_000;
+	// Two steps before the start step, then four timed ones.
+	const run: ActiveRun = {
+		filePath: 'a.md',
+		blockStartLine: 1,
+		recorded: [],
+		currentIndex: 3,
+		currentStartTime: 0,
+		pausedAt: null,
+		startIndex: 2,
+		target: { ms: 20 * MIN, label: '20m' },
+		activeSince: 5 * MIN,
+	};
+	const steps = (timedDone: number) => Array.from({ length: 7 }, (_, i) => ({ checked: i <= 2 + timedDone }));
+	const at = (activeMs: number, timedDone = 0, overrides: Partial<ActiveRun> = {}) =>
+		runTarget({ ...run, ...overrides }, steps(timedDone), 5 * MIN + activeMs);
+
+	it('is null without a target', () => assert.equal(at(MIN, 0, { target: null }), null));
+
+	it('counts down', () => {
+		assert.deepEqual(at(0), { countdown: '20:00 left', left: 1, pace: 'on-pace' });
+		assert.deepEqual(at(15 * MIN, 3), { countdown: '05:00 left', left: 0.25, pace: 'on-pace' });
+	});
+
+	it('is behind once the current step should have been finished', () => {
+		// Four timed steps in 20 minutes: 5 minutes each.
+		assert.equal(at(5 * MIN)?.pace, 'on-pace');
+		assert.equal(at(5 * MIN + 1_000)?.pace, 'behind');
+		assert.equal(at(5 * MIN + 1_000, 1)?.pace, 'on-pace');
+	});
+
+	it('is over only past the target', () => {
+		assert.deepEqual(at(20 * MIN, 3), { countdown: '00:00 left', left: 0, pace: 'on-pace' });
+		assert.deepEqual(at(22 * MIN + 10_000, 3), { countdown: '02:10 over', left: 0, pace: 'over' });
+	});
+
+	it('stands still while paused', () => {
+		assert.equal(at(18 * MIN, 1, { pausedAt: 9 * MIN })?.countdown, '16:00 left');
+	});
+
+	it('still counts down when the checklist is not found', () => {
+		assert.deepEqual(runTarget(run, [], 15 * MIN), { countdown: '10:00 left', left: 0.5, pace: 'on-pace' });
 	});
 });

@@ -31,6 +31,8 @@ import {
 // costs nothing noticeable per tick — the interval itself is only alive
 // while there's actually something to tick (see start/stopActiveTaskTicker).
 const ACTIVE_TASK_TICK_MS = 1_000;
+// How often a run with a target time is checked for having passed it.
+const TARGET_CHECK_MS = 1_000;
 
 // What data.json holds: the settings, plus sidebar state that isn't a setting.
 type PluginData = Partial<ChecklistTimerSettings> & { collapsedChecklists?: CollapsedChecklists };
@@ -44,6 +46,8 @@ export default class ChecklistTimerPlugin extends Plugin {
 	// (started only while the status bar item is actually showing), so it's
 	// started/stopped by hand and swept up in onunload() instead.
 	private activeTaskIntervalId: number | null = null;
+	// Separate from the status bar's ticker, which can be turned off in settings.
+	private targetIntervalId: number | null = null;
 
 	async onload() {
 		await this.loadSettings();
@@ -65,6 +69,7 @@ export default class ChecklistTimerPlugin extends Plugin {
 			this.settings,
 			() => {
 				this.updateActiveTaskStatusBar();
+				this.updateTargetTicker();
 				for (const view of this.sidebarViews()) view.onRunChanged();
 			},
 			(message, options) => {
@@ -256,6 +261,7 @@ export default class ChecklistTimerPlugin extends Plugin {
 
 	onunload() {
 		this.stopActiveTaskTicker();
+		this.stopTargetTicker();
 	}
 
 	private async recordBaseline(file: TFile) {
@@ -414,6 +420,26 @@ export default class ChecklistTimerPlugin extends Plugin {
 		if (this.activeTaskIntervalId === null) return;
 		window.clearInterval(this.activeTaskIntervalId);
 		this.activeTaskIntervalId = null;
+	}
+
+	// An interval rather than one timeout for the whole target: a timeout stands
+	// still while the computer sleeps, the run's clock doesn't.
+	private updateTargetTicker() {
+		if (!this.sessionManager.awaitsTarget()) {
+			this.stopTargetTicker();
+			return;
+		}
+		if (this.targetIntervalId !== null) return;
+		this.targetIntervalId = window.setInterval(() => {
+			this.sessionManager.checkTarget();
+			this.updateTargetTicker();
+		}, TARGET_CHECK_MS);
+	}
+
+	private stopTargetTicker() {
+		if (this.targetIntervalId === null) return;
+		window.clearInterval(this.targetIntervalId);
+		this.targetIntervalId = null;
 	}
 
 	async loadSettings() {

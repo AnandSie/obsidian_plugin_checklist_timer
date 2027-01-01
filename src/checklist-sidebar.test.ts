@@ -36,6 +36,9 @@ describe('ChecklistSidebarView — run card', () => {
 			currentIndex: 1,
 			currentStartTime: Date.now(),
 			pausedAt: null,
+			startIndex: 0,
+			target: null,
+			activeSince: 0,
 		};
 		opened = [];
 		ticks = [];
@@ -190,6 +193,38 @@ describe('ChecklistSidebarView — run card', () => {
 		await drawn();
 
 		assert.ok(view.contentEl.querySelector(CARD_BOX) === null);
+	});
+
+	it('shows under the title that a target time can’t be read', async () => {
+		assert.ok(!view.contentEl.querySelector('.checklist-timer-target-problem'));
+		content = content.replace('#timed', '#timed #target/15');
+		await view.refresh();
+		assert.match(find('.checklist-timer-target-problem').textContent ?? '', /Can't read #target\/15/);
+	});
+
+	it('counts down to the target time instead of showing the step’s time', async () => {
+		assert.ok(run);
+		assert.ok(find('.checklist-timer-run-time') && !view.contentEl.querySelector('.checklist-timer-run-target'));
+		run = { ...run, target: { ms: 60_000, label: '1m' }, activeSince: 0, pausedAt: 15_000 };
+		view.onRunChanged();
+
+		assert.ok(!view.contentEl.querySelector('.checklist-timer-run-time'));
+		assert.equal(find('.checklist-timer-run-target .checklist-timer-run-count').textContent, '1 of 4');
+		assert.equal(find('.checklist-timer-run-countdown').textContent, '00:45 left');
+		assert.equal(find('.checklist-timer-run-target .checklist-timer-run-fill').style.width, '75%');
+
+		run = { ...run, pausedAt: 70_000 };
+		view.onRunChanged();
+		assert.equal(find('.checklist-timer-run-countdown').textContent, '00:10 over');
+		assert.ok(find('.checklist-timer-run-target').classList.contains('is-over'));
+	});
+
+	it('shows a target time next to the title', async () => {
+		assert.ok(!view.contentEl.querySelector('.checklist-timer-checklist-target'));
+		content = content.replace('#timed', '#timed #target/15m');
+		await view.refresh();
+		assert.equal(find('.checklist-timer-checklist-target').textContent, '15m');
+		assert.equal(find('.checklist-timer-checklist-target').getAttribute('aria-label'), 'Target time: 15m');
 	});
 
 	it('is hidden once the run ends', async () => {

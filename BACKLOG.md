@@ -31,6 +31,10 @@ decision rather than a silent resolve in a later PR.
   sort order, an include-files filter, a compact look, and hiding tags. The
   minimum is tagged lists, sorted by page, checked steps shown, live updates,
   click to jump to the step's line.
+- How often a checklist met its target time, in the sidebar ("met 4 of the last
+  5" next to its title). It means reading old run notes, which the sidebar
+  doesn't do; the plugin helps with running a checklist, and looking back is
+  Dataview's job (the README has a query).
 - A "Check off current step" command, so a hotkey can work through a run without
   the mouse or with the sidebar closed. The run card's checkbox covers the
   click.

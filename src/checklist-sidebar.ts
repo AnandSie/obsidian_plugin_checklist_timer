@@ -13,7 +13,7 @@ import {
 } from 'obsidian';
 import type { SessionManager } from './session-manager';
 import type { ChecklistTimerSettings } from './settings-schema';
-import { buildSidebar, SidebarChecklist, SidebarNote, SidebarStep } from './utils/sidebar-model';
+import { buildSidebar, runTarget, SidebarChecklist, SidebarNote, SidebarStep } from './utils/sidebar-model';
 import { ClickSpot, TickGuard } from './utils/tick-guard';
 
 // The checklist sidebar: every checklist in the vault, each under its own name
@@ -204,6 +204,7 @@ export class ChecklistSidebarView extends ItemView {
 			{
 				checklistTag: settings.checklistTag,
 				timedTag: settings.timedTag,
+				targetTag: settings.targetTag,
 				showCompleted,
 			},
 			this.host.sessionManager.getActiveRun(),
@@ -248,12 +249,14 @@ export class ChecklistSidebarView extends ItemView {
 	}
 
 	// The run card at the top: checklist, current step with its checkbox and
-	// running time, how far along the run is, and pause/resume and stop.
+	// running time (or the time left, with a target), how far along the run is, and
+	// pause/resume and stop.
 	private renderHeader(): void {
 		const header = this.contentEl.querySelector<HTMLElement>('.checklist-timer-sidebar-header');
 		if (!header) return;
 		header.empty();
 		this.headerTimeEl = null;
+		this.targetEls = null;
 		const run = this.host.sessionManager.getActiveRun();
 		if (!run) {
 			this.clearRunStep();
@@ -285,15 +288,47 @@ export class ChecklistSidebarView extends ItemView {
 		const body = header.createDiv({ cls: 'checklist-timer-run-body' });
 		if (current) this.renderCardCheckbox(body, run.filePath, current);
 		body.appendChild(this.runStepEl(run.filePath, current));
+		const done = steps.filter((step) => step.checked).length;
+		if (run.target) {
+			// The countdown replaces the step's time and the steps' bar: two clocks
+			// and two bars in one card are hard to tell apart.
+			this.renderTarget(header, run.target.label, steps.length > 0 ? `${done} of ${steps.length}` : '');
+			this.updateTarget(steps);
+			return;
+		}
 		this.headerTimeEl = body.createDiv({ cls: 'checklist-timer-run-time', text: current?.time ?? '' });
 
 		if (steps.length > 0) {
-			const done = steps.filter((step) => step.checked).length;
 			const progress = header.createDiv({ cls: 'checklist-timer-run-progress' });
 			const track = progress.createDiv({ cls: 'checklist-timer-run-track' });
 			track.createDiv({ cls: 'checklist-timer-run-fill' }).style.width = `${Math.round((done / steps.length) * 100)}%`;
 			progress.createSpan({ cls: 'checklist-timer-run-count', text: `${done} of ${steps.length}` });
 		}
+	}
+
+	// The run card's countdown to the target time, updated by the tick.
+	private targetEls: { el: HTMLElement; fill: HTMLElement; time: HTMLElement } | null = null;
+
+	private renderTarget(header: HTMLElement, label: string, count: string): void {
+		const el = header.createDiv({ cls: 'checklist-timer-run-target' });
+		const fill = el
+			.createDiv({ cls: 'checklist-timer-run-track', attr: { 'aria-label': `Time left of the ${label} target` } })
+			.createDiv({ cls: 'checklist-timer-run-fill' });
+		const line = el.createDiv({ cls: 'checklist-timer-run-target-line' });
+		line.createSpan({ cls: 'checklist-timer-run-count', text: count });
+		this.targetEls = { el, fill, time: line.createSpan({ cls: 'checklist-timer-run-countdown' }) };
+	}
+
+	private updateTarget(steps: readonly SidebarStep[]): void {
+		const run = this.host.sessionManager.getActiveRun();
+		const state = run && runTarget(run, steps, Date.now());
+		if (!this.targetEls || !state) return;
+		const { el, fill, time } = this.targetEls;
+		el.toggleClass('is-behind', state.pace === 'behind');
+		el.toggleClass('is-over', state.pace === 'over');
+		// Once over, the bar is full again, in the colour that says so.
+		fill.style.width = `${(state.pace === 'over' ? 1 : state.left) * 100}%`;
+		time.setText(state.countdown);
 	}
 
 	private cardTicks = new TickGuard();
@@ -365,8 +400,20 @@ export class ChecklistSidebarView extends ItemView {
 		setIcon(heading.createSpan({ cls: 'checklist-timer-checklist-arrow' }), 'chevron-down');
 		if (checklist.hasRun) setIcon(heading.createSpan({ cls: 'checklist-timer-checklist-icon' }), 'timer');
 		heading.createSpan({ cls: 'checklist-timer-checklist-name', text: checklist.name });
+		if (checklist.target) {
+			heading.createSpan({
+				cls: 'checklist-timer-checklist-target',
+				text: checklist.target,
+				attr: { 'aria-label': `Target time: ${checklist.target}` },
+			});
+		}
 		const open = checklist.steps.filter((step) => !step.checked).length;
 		heading.createSpan({ cls: 'checklist-timer-checklist-count', text: String(open) });
+
+		// Here rather than as a notice, which would pop up while the tag is typed.
+		if (checklist.targetProblem) {
+			el.createDiv({ cls: 'checklist-timer-target-problem', text: `⚠ ${checklist.targetProblem}` });
+		}
 
 		// Steps of a collapsed checklist are drawn but hidden, so opening it is
 		// instant and doesn't redraw the sidebar.
@@ -554,6 +601,7 @@ export class ChecklistSidebarView extends ItemView {
 	private updateTimes(): void {
 		const checklists = this.model();
 		this.noteRecorded(checklists);
+		this.updateTarget(checklists.find((checklist) => checklist.hasRun)?.steps ?? []);
 		for (const checklist of checklists) {
 			for (const step of checklist.steps) {
 				const key = stepKey(checklist.path, step.line);

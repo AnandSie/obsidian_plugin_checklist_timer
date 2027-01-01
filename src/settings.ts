@@ -40,7 +40,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			},
 			{
 				name: 'Step notices',
-				desc: "Notices for a run starting, each step's time, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
+				desc: "Notices for a run starting, each step's time, a target time passing, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
 				control: {
 					type: 'dropdown',
 					key: 'stepNotices',
@@ -67,6 +67,15 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 					type: 'text',
 					key: 'startTag',
 					placeholder: DEFAULT_SETTINGS.startTag,
+				},
+			},
+			{
+				name: 'Target time tag',
+				desc: 'On the line right above a timed checklist, this tag with a time after it sets how long a run should take at most, like #target/15m or #target/1h30m.',
+				control: {
+					type: 'text',
+					key: 'targetTag',
+					placeholder: DEFAULT_SETTINGS.targetTag,
 				},
 			},
 			{
@@ -182,6 +191,9 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			case 'startTag':
 				this.plugin.settings.startTag = (value as string).trim() || DEFAULT_SETTINGS.startTag;
 				break;
+			case 'targetTag':
+				this.plugin.settings.targetTag = (value as string).trim() || DEFAULT_SETTINGS.targetTag;
+				break;
 			case 'autoSwitchSessions':
 				this.plugin.settings.autoSwitchSessions = value as boolean;
 				break;
@@ -255,7 +267,7 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 		new Setting(containerEl)
 			.setName('Step notices')
 			.setDesc(
-				"Notices for a run starting, each step's time, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
+				"Notices for a run starting, each step's time, a target time passing, pause and resume. The checklist sidebar shows the same, so by default they only appear while it isn't on screen. The finish notice and warnings always appear.",
 			)
 			.addDropdown((dropdown) =>
 				dropdown
@@ -293,6 +305,21 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.startTag)
 					.onChange(async (value) => {
 						this.plugin.settings.startTag = value.trim() || DEFAULT_SETTINGS.startTag;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName('Target time tag')
+			.setDesc(
+				'On the line right above a timed checklist, this tag with a time after it sets how long a run should take at most, like #target/15m or #target/1h30m.',
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder(DEFAULT_SETTINGS.targetTag)
+					.setValue(this.plugin.settings.targetTag)
+					.onChange(async (value) => {
+						this.plugin.settings.targetTag = value.trim() || DEFAULT_SETTINGS.targetTag;
 						await this.plugin.saveSettings();
 					}),
 			);

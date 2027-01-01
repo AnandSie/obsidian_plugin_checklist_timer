@@ -15,8 +15,8 @@ export interface ChecklistTimerSettings {
 	// When false (default), a checklist whose steps are all checked drops out
 	// of the checklist sidebar, as in the Checklist plugin.
 	showCompletedChecklists: boolean;
-	// When the routine notices (run started, a step's time, paused, resumed)
-	// appear. Default 'sidebar-hidden': the checklist sidebar shows the same
+	// When the routine notices (run started, a step's time, target passed,
+	// paused, resumed) appear. Default 'sidebar-hidden': the checklist sidebar shows the same
 	// thing, and the notices appear in the same top-right corner it sits in.
 	stepNotices: StepNotices;
 	// A checklist is timed when the line immediately above it contains this
@@ -25,6 +25,10 @@ export interface ChecklistTimerSettings {
 	// Within a timed checklist, whichever item's text contains this tag is
 	// the start item. If no item has it, the first item is the start item.
 	startTag: string;
+	// On the line above a timed checklist, this tag with a time after it
+	// (#target/15m) sets how long a run should take at most. See
+	// utils/target-time.ts.
+	targetTag: string;
 	// Only one session can run at a time (see docs/design.md). When true, starting
 	// a second timed checklist while one is running automatically stops the
 	// first (saving whatever it had timed) and starts the new one. When
@@ -81,6 +85,7 @@ export const DEFAULT_SETTINGS: ChecklistTimerSettings = {
 	stepNotices: 'sidebar-hidden',
 	timedTag: '#Timed',
 	startTag: '#Start',
+	targetTag: '#target',
 	autoSwitchSessions: true,
 	outputFolder: '',
 	filenameTemplate: '{{date}} {{title}} timing',

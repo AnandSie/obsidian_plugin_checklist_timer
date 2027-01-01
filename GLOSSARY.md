@@ -27,12 +27,18 @@ or every step is checked), **stopped** (ended before the last step: by hand, by
 a reset, or because another checklist was started), or **abandoned** (Obsidian
 closed or crashed while the run was going, so it never ended).
 
+**Target time** — the time a checklist's run should take at most, set by hand
+for the whole checklist. A run goes on past its target time; it never ends
+because of it. _Avoid_: timebox (that would end the run when the time is up),
+time limit, estimate.
+
 **Pause** — a stretch within a run, started and ended by hand, during which no
 step builds up time. A run can have any number of pauses; a pause is not a way
 for a run to end. Checking off the next step while paused ends the pause.
 
 **Run card** — the box at the top of the checklist sidebar during a run, showing
-the current step and its running time. _Avoid_: header, focus view.
+the current step and its running time, or the time left when the checklist has a
+target time. _Avoid_: header, focus view.
 
 **Run note** — the note a run produces, holding each step's time and the run's
 totals. One run, one run note.

@@ -12,6 +12,10 @@ const TAGS = new RegExp(TAG, 'gu');
 // Tags with brackets around nothing but them: "(#timed)".
 const BRACKETED_TAGS = new RegExp(`[(\\[][\\s,;]*(?:${TAG}[\\s,;]*)+[)\\]]`, 'gu');
 
+export function tagsIn(line: string): string[] {
+	return line.match(TAGS) ?? [];
+}
+
 // The text written next to a checklist's tag, with tags and formatting taken
 // out; empty when the line holds nothing else.
 export function parseListName(tagLine: string): string {
