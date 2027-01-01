@@ -249,7 +249,8 @@ export class ChecklistSidebarView extends ItemView {
 	}
 
 	// The run card at the top: checklist, current step with its checkbox and
-	// running time, how far along the run is, and pause/resume and stop.
+	// running time (or the time left, with a target), how far along the run is, and
+	// pause/resume and stop.
 	private renderHeader(): void {
 		const header = this.contentEl.querySelector<HTMLElement>('.checklist-timer-sidebar-header');
 		if (!header) return;

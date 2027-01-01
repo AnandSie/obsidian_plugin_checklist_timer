@@ -1005,7 +1005,6 @@ export class SessionManager {
 		// Before waiting for writes below. A stopped run counts the step it was
 		// stopped in, whose time isn't recorded: giving up past the target is a miss.
 		const completed = reason === 'completed';
-		if (completed) session.lastStepDone = true;
 		const activeMs = this.activeMs(session);
 		const { target } = session;
 		this.activeSession = null;

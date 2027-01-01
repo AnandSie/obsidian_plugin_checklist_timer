@@ -2365,6 +2365,24 @@ describe('SessionManager — target time', () => {
 		assert.ok(!notices.some((n) => n.includes('target passed')), notices.join());
 	});
 
+	it('stops waiting for the target at the last open step, also when it isn’t the last in the list', async () => {
+		const { manager, notices } = makeManager(vault, clock);
+		const note = (marks: string) =>
+			'#timed #target/15m\n' + ['Start', 'Two', 'Three'].map((text, i) => `- [${marks[i]}] ${text}\n`).join('');
+		await manager.handleFileContent(file, note('  x'));
+		await manager.handleFileContent(file, note('x x'));
+		clock.advance(15 * MIN);
+		let release = () => {};
+		vault.gate = new Promise((resolve) => (release = resolve));
+		const finishing = manager.handleFileContent(file, note('xxx'));
+		clock.advance(5_000);
+		assert.ok(!manager.awaitsTarget());
+		release();
+		await finishing;
+		assert.deepEqual([property('status'), property('target_met')], ['completed', 'true']);
+		assert.ok(finish(notices)?.includes('target met'), finish(notices));
+	});
+
 	it('leaves the tag out of the checklist’s name', async () => {
 		const { notices } = await start();
 		assert.ok(notices.includes('▶️ "Daily - Startup" started'), notices.join());
