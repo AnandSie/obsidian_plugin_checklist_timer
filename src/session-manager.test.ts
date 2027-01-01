@@ -185,7 +185,7 @@ describe('SessionManager — basic sequential timing', () => {
 		await manager.handleFileContent(file, '#timed\n- [x] Start\n- [x] Two\n- [ ] Three\n');
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\ntarget: \ntarget_minutes: \ntarget_met: \n---\n\n' +
 				'# Week Plan timing\n\n' +
 				'## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n' +
 				'## In order\n\n- 00:00:05 - Two\n',
@@ -196,7 +196,7 @@ describe('SessionManager — basic sequential timing', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\ntarget: \ntarget_minutes: \ntarget_met: \n---\n\n' +
 				'# Week Plan timing\n\n' +
 				'## Slowest first\n\n' +
 				'- 00:00:05 - Two\n' +
@@ -518,7 +518,7 @@ describe('SessionManager — reading view bar chart hint', () => {
 		const content = vault.findContent('Week Plan timing');
 		assert.equal(
 			content,
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:08\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:08\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\ntarget: \ntarget_minutes: \ntarget_met: \n---\n\n' +
 				'# Week Plan timing\n\n' +
 				'> [!tip] Switch to Reading view (📖 the book icon) to see each item as a bar chart.\n\n' +
 				'## Slowest first\n\n' +
@@ -679,7 +679,7 @@ describe('SessionManager — pause and resume', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\ntarget: \ntarget_minutes: \ntarget_met: \n---\n\n' +
 				'# Week Plan timing\n\n## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});
@@ -1821,7 +1821,7 @@ describe('SessionManager — overwrite existing file setting', () => {
 		);
 		assert.equal(
 			content,
-			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:01\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:01\ntotal_minutes: 0\nlongest: 00:00:01\nlongest_minutes: 0\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: 1970-01-01T00:00:01\nstatus: completed\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:01\ntotal_minutes: 0\nlongest: 00:00:01\nlongest_minutes: 0\nlongest_item: "Two"\ntarget: \ntarget_minutes: \ntarget_met: \n---\n\n' +
 				'# Week Plan timing\n\n' +
 				'## Slowest first\n\n' +
 				'- 00:00:01 - Two\n' +
@@ -1969,7 +1969,7 @@ describe('SessionManager — run note properties', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: 00:00:05\ntotal_minutes: 0.1\nlongest: 00:00:05\nlongest_minutes: 0.1\nlongest_item: "Two"\ntarget: \ntarget_minutes: \ntarget_met: \n---\n\n' +
 				'# Week Plan timing\n\n## Slowest first\n\n- 00:00:05 - Two\n\n**Total:** 00:00:05\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});
@@ -2132,7 +2132,7 @@ describe('SessionManager — summary updated after each step', () => {
 
 		assert.equal(
 			vault.findContent('Week Plan timing'),
-			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n' +
+			'---\nstart: 1970-01-01T00:00:00\nend: \nstatus: running\nsource: "[[Week Plan]]"\nlist_name: \ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \ntarget: \ntarget_minutes: \ntarget_met: \n---\n\n' +
 				'# Week Plan timing\n\n## In order\n\n- 00:00:05 - Two\n',
 		);
 	});
@@ -2305,6 +2305,162 @@ describe('SessionManager — summary placement while steps keep coming', () => {
 		assert.ok(editor.getValue().includes('\ntotal: 00:00:07\n'), editor.getValue());
 		assert.ok(editor.getValue().includes('## Slowest first\n\n- 00:00:05 - One\n- 00:00:02 - Two\n\n**Total:** 00:00:07\n'), editor.getValue());
 		assert.equal(vault.files.get(path), onDisk, 'the vault copy is not written while the editor owns the note');
+	});
+});
+
+describe('SessionManager — target time', () => {
+	const MIN = 60_000;
+	const file = sourceFile('Daily.md');
+	let vault: FakeVault;
+	let clock: FakeClock;
+
+	beforeEach(() => {
+		vault = new FakeVault();
+		clock = new FakeClock();
+	});
+
+	const render = (checked: number, tagLine = '#timed #target/15m Startup') =>
+		`${tagLine}\n` + ['Start', 'Two', 'Three'].map((text, i) => `- [${i < checked ? 'x' : ' '}] ${text}\n`).join('');
+
+	async function start(overrides: Partial<ChecklistTimerSettings> = {}, tagLine?: string) {
+		const made = makeManager(vault, clock, overrides);
+		await made.manager.handleFileContent(file, render(0, tagLine));
+		await made.manager.handleFileContent(file, render(1, tagLine));
+		return made;
+	}
+
+	const property = (key: string) => new RegExp(`^${key}: (.*)$`, 'm').exec(vault.findContent('timing') ?? '')?.[1];
+	const finish = (notices: string[]) => notices.find((n) => n.includes('finished in'));
+
+	it('writes the target with the first step, and a met one only when the run completes', async () => {
+		const { manager, notices } = await start();
+		clock.advance(5 * MIN);
+		await manager.handleFileContent(file, render(2));
+		assert.deepEqual([property('target'), property('target_minutes'), property('target_met')], ['00:15:00', '15', '']);
+
+		clock.advance(10 * MIN);
+		await manager.handleFileContent(file, render(3));
+		assert.equal(property('target_met'), 'true');
+		assert.ok(finish(notices)?.includes('finished in 00:15:00, target met —'), finish(notices));
+	});
+
+	it('leaves the tag out of the checklist’s name', async () => {
+		const { notices } = await start();
+		assert.ok(notices.includes('▶️ "Daily - Startup" started'), notices.join());
+	});
+
+	it('records a miss at the first step past the target, so an abandoned run has it', async () => {
+		const { manager } = await start();
+		clock.advance(16 * MIN);
+		await manager.handleFileContent(file, render(2));
+		assert.deepEqual([property('status'), property('target_met')], ['running', 'false']);
+	});
+
+	it('waits for the end of the run when the summary is not kept up to date', async () => {
+		const { manager, notices } = await start({ updateSummaryEachStep: false });
+		clock.advance(16 * MIN);
+		await manager.handleFileContent(file, render(2));
+		assert.deepEqual([property('target'), property('target_met')], ['00:15:00', '']);
+
+		clock.advance(MIN);
+		await manager.handleFileContent(file, render(3));
+		assert.equal(property('target_met'), 'false');
+		assert.ok(finish(notices)?.includes('finished in 00:17:00, 02:00 over target —'), finish(notices));
+	});
+
+	it('has no result when stopped before the target', async () => {
+		const { manager, notices } = await start();
+		clock.advance(6 * MIN);
+		await manager.handleFileContent(file, render(2));
+		await manager.stopActiveSession();
+		assert.equal(property('target_met'), '');
+		assert.ok(finish(notices)?.includes('finished in 00:06:00 (stopped early) —'), finish(notices));
+	});
+
+	it('is a miss when stopped past the target, in a step that was never finished', async () => {
+		const { manager, notices } = await start();
+		clock.advance(12 * MIN);
+		await manager.handleFileContent(file, render(2));
+		clock.advance(8 * MIN);
+		await manager.stopActiveSession();
+		assert.deepEqual([property('total'), property('target_met')], ['00:12:00', 'false']);
+		assert.ok(finish(notices)?.includes('finished in 00:12:00 (stopped early), target missed —'), finish(notices));
+	});
+
+	it('does not count pauses, whether resumed by hand, by a step, or never', async () => {
+		const { manager } = await start();
+		clock.advance(5 * MIN);
+		manager.pauseSession();
+		clock.advance(30 * MIN);
+		manager.checkTarget();
+		manager.resumeSession();
+		clock.advance(MIN);
+		manager.pauseSession();
+		clock.advance(30 * MIN);
+		await manager.handleFileContent(file, render(2));
+		assert.deepEqual([property('total'), property('target_met')], ['00:06:00', '']);
+
+		manager.pauseSession();
+		clock.advance(30 * MIN);
+		await manager.stopActiveSession();
+		assert.equal(property('target_met'), '');
+	});
+
+	it('says once that the target has passed, as a routine notice', async () => {
+		const { manager, notices, noticeOptions } = await start();
+		const passed = () => notices.filter((n) => n.includes('target passed'));
+		clock.advance(15 * MIN);
+		manager.checkTarget();
+		assert.deepEqual(passed(), []);
+		assert.ok(manager.awaitsTarget());
+
+		clock.advance(1_000);
+		manager.checkTarget();
+		manager.checkTarget();
+		assert.deepEqual(passed(), ['⏱ 15m target passed']);
+		assert.equal(noticeOptions[notices.indexOf('⏱ 15m target passed')]?.routine, true);
+		assert.ok(!manager.awaitsTarget());
+	});
+
+	it('has nothing to wait for while paused, without a target or without a run', async () => {
+		const { manager } = await start();
+		manager.pauseSession();
+		assert.ok(!manager.awaitsTarget());
+		manager.resumeSession();
+		assert.ok(manager.awaitsTarget());
+		await manager.stopActiveSession();
+		assert.ok(!manager.awaitsTarget());
+
+		const other = await start({}, '#timed');
+		assert.ok(!other.manager.awaitsTarget());
+	});
+
+	it('warns about a target it can’t read when the run starts, not before, and times the run without one', async () => {
+		const { manager, notices, noticeOptions } = makeManager(vault, clock);
+		await manager.handleFileContent(file, render(0, '#timed #target/1'));
+		await manager.handleFileContent(file, render(0, '#timed #target/15'));
+		assert.equal(notices.length, 0);
+
+		await manager.handleFileContent(file, render(1, '#timed #target/15'));
+		const warning = "Checklist with timer: Can't read #target/15, write it like #target/15m. This run has no target.";
+		assert.ok(notices.includes(warning), notices.join());
+		assert.ok(!noticeOptions[notices.indexOf(warning)]?.routine, 'it shows whatever the Step notices setting');
+
+		clock.advance(MIN);
+		await manager.handleFileContent(file, render(2, '#timed #target/15'));
+		assert.deepEqual([property('total'), property('target'), property('target_met')], ['00:01:00', '', '']);
+	});
+
+	it('keeps the target the run started with, and warns once when it changes', async () => {
+		const { manager, notices } = await start();
+		for (const tagLine of ['#timed #target/2 Startup', '#timed #target/20 Startup', '#timed #target/20m Startup']) {
+			await manager.handleFileContent(file, render(1, tagLine));
+		}
+		assert.equal(notices.filter((n) => n.includes('you changed the target')).length, 1);
+
+		clock.advance(16 * MIN);
+		await manager.handleFileContent(file, render(2, '#timed #target/20m Startup'));
+		assert.deepEqual([property('target'), property('target_met')], ['00:15:00', 'false']);
 	});
 });
 

@@ -25,6 +25,10 @@ export interface ChecklistTimerSettings {
 	// Within a timed checklist, whichever item's text contains this tag is
 	// the start item. If no item has it, the first item is the start item.
 	startTag: string;
+	// On the line above a timed checklist, this tag with a time after it
+	// (#target/15m) sets how long a run should take at most. See
+	// utils/target-time.ts.
+	targetTag: string;
 	// Only one session can run at a time (see docs/design.md). When true, starting
 	// a second timed checklist while one is running automatically stops the
 	// first (saving whatever it had timed) and starts the new one. When
@@ -81,6 +85,7 @@ export const DEFAULT_SETTINGS: ChecklistTimerSettings = {
 	stepNotices: 'sidebar-hidden',
 	timedTag: '#Timed',
 	startTag: '#Start',
+	targetTag: '#target',
 	autoSwitchSessions: true,
 	outputFolder: '',
 	filenameTemplate: '{{date}} {{title}} timing',

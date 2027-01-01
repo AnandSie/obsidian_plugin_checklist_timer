@@ -192,6 +192,13 @@ describe('ChecklistSidebarView — run card', () => {
 		assert.ok(view.contentEl.querySelector(CARD_BOX) === null);
 	});
 
+	it('shows under the title that a target time can’t be read', async () => {
+		assert.ok(!view.contentEl.querySelector('.checklist-timer-target-problem'));
+		content = content.replace('#timed', '#timed #target/15');
+		await view.refresh();
+		assert.match(find('.checklist-timer-target-problem').textContent ?? '', /Can't read #target\/15/);
+	});
+
 	it('is hidden once the run ends', async () => {
 		run = null;
 		await view.refresh();

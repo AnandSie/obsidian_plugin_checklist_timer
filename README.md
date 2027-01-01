@@ -110,6 +110,32 @@ Only one checklist can be timed at a time. If you start a second one while
 another is running, by default the first is stopped automatically (saving what
 it had timed) and the second starts — this is configurable.
 
+## Set a target time
+
+Want to finish a checklist within a certain time? Put a target next to its tag:
+
+```
+#Timed #target/15m Daily startup
+- [ ] Check calendar
+- [ ] Clear inbox
+- [ ] Pick the top three
+```
+
+Write the time with its unit: `15m`, `1h` or `1h30m`. It covers the whole run,
+from checking off the first item until the last one, without pauses. A notice
+tells you when you pass it. The run goes on, so you still see where the time
+went.
+
+When you finish, the notice and the run note say whether you met the target.
+Finishing in exactly the target time counts. Stopping early before the target
+gives no result; stopping after it is a miss. To see how often you make it, see
+"Analyse with Dataview".
+
+A target the plugin can't use, such as `#target/15`, is shown under the
+checklist's title in the sidebar, and in a notice when you start the run. The
+run is then timed without a target. If you change the target during a run, the
+change counts from the next one.
+
 ## Example output
 
 With the bar chart on (the default), the plugin also writes a tip under the
@@ -147,6 +173,8 @@ no DataviewJS needed:
 | `total`, `longest`                 | Total run time, and the slowest step's time, as `HH:MM:SS`                                                                                  |
 | `total_minutes`, `longest_minutes` | The same two durations as plain numbers of minutes, to one decimal place, for maths in queries                                              |
 | `longest_item`                     | Text of the slowest step (on a tie, the one checked off first)                                                                              |
+| `target`, `target_minutes`         | The target time when the run started, as `HH:MM:SS` and in minutes; empty without one                                                       |
+| `target_met`                       | `true` if the run was completed within its target, `false` once it went past it; empty without a target, or when there is no result         |
 
 A note still at `status: running` from an earlier day is an abandoned run:
 Obsidian was closed or crashed while it was going. Those runs never finish, so
@@ -183,6 +211,15 @@ GROUP BY longest_item
 SORT length(rows) DESC
 ```
 
+How often each checklist met its target:
+
+```dataview
+TABLE length(filter(rows, (r) => r.target_met)) AS met, length(rows) AS runs
+FROM "<folder>"
+WHERE target_met != null
+GROUP BY source
+```
+
 Replace `<folder>` with your output folder, or drop the `FROM` line to search
 the whole vault. `source` is a link, so `source.file.name` gives just the
 checklist's file name, which is handy for grouping runs of several checklists.
@@ -200,6 +237,9 @@ checklist's file name, which is handy for grouping runs of several checklists.
   matched case-insensitively).
 - **Start item tag** — marks the start item within a timed checklist (default
   `#Start`, matched case-insensitively).
+- **Target time tag** — with a time after it, sets how long a run of a timed
+  checklist should take at most (default `#target`, as in `#target/15m`, matched
+  case-insensitively).
 - **Auto-switch between checklists** — automatically stop-and-switch when a
   second timed checklist is started while one is running, instead of blocking it
   (default on).

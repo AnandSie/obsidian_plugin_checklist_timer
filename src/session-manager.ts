@@ -8,9 +8,10 @@ import {
 	uncheckBlock,
 } from './utils/checklist';
 import { checklistName, findNamedChecklists, NamedChecklist, parseListName } from './utils/checklist-name';
-import { formatDuration, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
+import { formatDuration, formatMinutes, formatTimestamp, renderFilename, yamlQuoted } from './utils/format';
 import { OUTPUT_NOTE_MARKER } from './utils/duration-bars';
 import { appendStepLine, applySummary, buildSummary, TimedResult } from './utils/summary';
+import { describeResult, isPastTarget, parseTarget, targetMet, targetProblem, TargetTime } from './utils/target-time';
 import { ChecklistTimerSettings } from './settings-schema';
 import { EditorAccess, Notifier, NotifyOptions, VaultAccess } from './timer-port';
 
@@ -60,6 +61,9 @@ interface FinishedRun {
 	session: ActiveSession;
 	reason: 'completed' | 'stopped';
 	totalMs: number;
+	// How the run did against its target time, for the finish notice; empty
+	// when there is nothing to say.
+	targetResult: string;
 	// Set when the final write to the run note failed.
 	writeError: string | null;
 }
@@ -86,6 +90,15 @@ interface ActiveSession {
 	// That name when the run started: going back to it isn't a rename.
 	startWrittenName: string;
 	renameNotified: boolean;
+	// The target time when the run started. Like the name, a change during the
+	// run doesn't count for it; see warnIfRetargeted.
+	target: TargetTime | null;
+	// The target's tag as last seen, and when the run started.
+	writtenTarget: string;
+	startWrittenTarget: string;
+	retargetNotified: boolean;
+	// Whether the notice for passing the target was shown.
+	targetPassed: boolean;
 	// Where the run note goes if that name is free; see createRunNote. The
 	// note's actual path is outputFile.path.
 	outputPath: string;
@@ -176,6 +189,10 @@ function undoesReset(before: BlockState['steps'], { steps, resetFrom }: BlockSta
 
 function sameTexts(block: ChecklistBlock, texts: string[]): boolean {
 	return block.items.length === texts.length && block.items.every((item, i) => item.text === texts[i]);
+}
+
+function targetMetProperty(met: boolean | null): [key: string, value: string] {
+	return ['target_met', met === null ? '' : String(met)];
 }
 
 // Tracks at most one running session across the whole vault (see docs/design.md:
@@ -325,7 +342,10 @@ export class SessionManager {
 		const checklists = this.checklistsIn(content);
 		this.followMoves(file, checklists);
 		for (const checklist of checklists) {
-			if (checklist.timed) this.warnIfRenamed(file, checklist);
+			if (checklist.timed) {
+				this.warnIfRenamed(file, checklist);
+				this.warnIfRetargeted(file, checklist);
+			}
 			await this.processBlock(file, checklist);
 		}
 	}
@@ -345,6 +365,42 @@ export class SessionManager {
 			`Checklist with timer: you renamed "${session.title}" while it's being timed. This run keeps the old name.`,
 			this.resultFileOptions(session),
 		);
+	}
+
+	// Same as warnIfRenamed, for the target time.
+	private warnIfRetargeted(file: TFile, { block, tagLine }: NamedChecklist) {
+		const session = this.activeSession;
+		if (!session || !this.isRunOn(file, block.startLine)) return;
+		const { written } = parseTarget(tagLine, this.settings.targetTag);
+		if (written === session.writtenTarget) return;
+		session.writtenTarget = written;
+		if (session.retargetNotified || written === session.startWrittenTarget) return;
+		session.retargetNotified = true;
+		this.notify(
+			`Checklist with timer: you changed the target of "${session.title}" while it's being timed. The change counts from the next run.`,
+			this.resultFileOptions(session),
+		);
+	}
+
+	// Time the run has been going, without pauses, including the step being
+	// timed. Right after a check-off this equals the sum of the recorded steps.
+	private activeMs(session: ActiveSession): number {
+		return (session.pausedAt ?? this.now()) - session.startTime - session.pausedMs;
+	}
+
+	// Whether the run can still pass its target, so main.ts only keeps checking
+	// while there is something to wait for.
+	awaitsTarget(): boolean {
+		const session = this.activeSession;
+		return session !== null && session.target !== null && !session.targetPassed && session.pausedAt === null;
+	}
+
+	// Says so, once, when the run has gone past its target. Called every second.
+	checkTarget() {
+		const session = this.activeSession;
+		if (!session?.target || session.targetPassed || !isPastTarget(this.activeMs(session), session.target)) return;
+		session.targetPassed = true;
+		this.notify(`⏱ ${session.target.label} target passed`, this.routineOptions(session));
 	}
 
 	// Lines each checklist's state up with where the checklist is now: a list
@@ -606,6 +662,7 @@ export class SessionManager {
 		session.results.push({ index, text: item.text, durationMs: duration });
 		session.items = block.items;
 		session.renameNotified = false;
+		session.retargetNotified = false;
 		this.onStatusChange();
 
 		const wrote = await this.appendItem(session, item.text, duration);
@@ -750,6 +807,7 @@ export class SessionManager {
 	): ActiveSession {
 		const title = checklistName(file.basename, listName);
 		const startedAt = this.now();
+		const target = parseTarget(tagLine, this.settings.targetTag);
 		const session: ActiveSession = {
 			file,
 			blockStartLine: block.startLine,
@@ -760,6 +818,11 @@ export class SessionManager {
 			writtenName: parseListName(tagLine),
 			startWrittenName: parseListName(tagLine),
 			renameNotified: false,
+			target: target.time,
+			writtenTarget: target.written,
+			startWrittenTarget: target.written,
+			retargetNotified: false,
+			targetPassed: false,
 			outputPath: this.resolveOutputPath(file.basename, fileListName),
 			outputFile: null,
 			noteHidden: false,
@@ -772,6 +835,9 @@ export class SessionManager {
 		};
 		this.activeSession = session;
 		this.notify(`▶️ "${title}" started`, { routine: true });
+		// Only now, not while the tag is being typed; the sidebar shows it before.
+		const problem = targetProblem(tagLine, true, this.settings);
+		if (problem) this.notify(`Checklist with timer: ${problem}. This run has no target.`);
 		this.onStatusChange();
 		return session;
 	}
@@ -817,12 +883,14 @@ export class SessionManager {
 	}
 
 	// With updateSummaryEachStep on, refreshes the summary (body block and the
-	// five summary properties) from every step checked off so far. Returns the
+	// five summary properties) from every step checked off so far, and records a
+	// missed target as soon as a step shows it. Returns the
 	// content unchanged when the setting is off, so the summary is then written
 	// only by closeRun.
-	private withStepSummary(content: string, results: readonly TimedResult[]): string {
+	private withStepSummary(content: string, { results, target }: ActiveSession): string {
 		if (!this.settings.updateSummaryEachStep) return content;
-		return applySummary(content, buildSummary(results));
+		const summary = buildSummary(results);
+		return applySummary(content, summary, [targetMetProperty(targetMet(summary.totalMs, target, false))]);
 	}
 
 	// Appends one step's line and, if enabled, refreshes the summary in the same
@@ -863,16 +931,21 @@ export class SessionManager {
 				// until closeRun. The summary keys are empty here and filled by the first
 				// step's write (when updateSummaryEachStep is on). `source` is a quoted wikilink
 				// so Dataview can link it; `list_name` tells apart checklists that
-				// share a note.
+				// share a note. The target is known from the start, whether it was met
+				// isn't.
 				const source = yamlQuoted(`[[${this.sourceLinkTarget(session)}]]`);
 				const listName = session.listName ? yamlQuoted(session.listName) : '';
+				const target = session.target
+					? `target: ${formatDuration(session.target.ms)}\ntarget_minutes: ${formatMinutes(session.target.ms)}\n`
+					: 'target: \ntarget_minutes: \n';
 				const frontmatter =
 					`---\nstart: ${formatTimestamp(session.startTime)}\nend: \nstatus: running\n` +
-					`source: ${source}\nlist_name: ${listName}\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n---\n\n`;
+					`source: ${source}\nlist_name: ${listName}\ntotal: \ntotal_minutes: \nlongest: \nlongest_minutes: \nlongest_item: \n` +
+					`${target}target_met: \n---\n\n`;
 				const header = `${frontmatter}# ${session.title} timing\n\n${barChartHint}${OUTPUT_NOTE_MARKER}\n\n`;
 				// The first write also carries the summary, when enabled, so a run that
 				// stops after one step already has its totals.
-				const firstWrite = this.withStepSummary(header + line, session.results);
+				const firstWrite = this.withStepSummary(header + line, session);
 				const existing = this.settings.overwriteExistingFile
 					? this.vault.getExistingFile(session.outputPath)
 					: null;
@@ -890,7 +963,7 @@ export class SessionManager {
 				}
 			} else {
 				await this.writeNoteContent(session.outputFile, (current) =>
-					this.withStepSummary(appendStepLine(current, line), session.results),
+					this.withStepSummary(appendStepLine(current, line), session),
 				);
 			}
 			return true;
@@ -913,6 +986,11 @@ export class SessionManager {
 		session = this.activeSession,
 	): Promise<FinishedRun | null> {
 		if (!session || session !== this.activeSession) return null;
+		// Before waiting for writes below. A stopped run counts the step it was
+		// stopped in, whose time isn't recorded: giving up past the target is a miss.
+		const activeMs = this.activeMs(session);
+		const { target } = session;
+		const completed = reason === 'completed';
 		this.activeSession = null;
 		this.onStatusChange();
 
@@ -948,6 +1026,7 @@ export class SessionManager {
 					return applySummary(current, summary, [
 						['end', formatTimestamp(session.lastEventTime - session.pausedMs)],
 						['status', reason],
+						targetMetProperty(targetMet(activeMs, target, completed)),
 					]);
 				});
 			} catch (err) {
@@ -955,11 +1034,11 @@ export class SessionManager {
 			}
 		}
 
-		return { session, reason, totalMs, writeError };
+		return { session, reason, totalMs, targetResult: describeResult(activeMs, target, completed), writeError };
 	}
 
 	private announceFinish(
-		{ session, reason, totalMs, writeError }: FinishedRun,
+		{ session, reason, totalMs, targetResult, writeError }: FinishedRun,
 		// True only for the incidental stop inside handleItemChecked's
 		// auto-switch branch: there, "finishing" the old run is a side effect of
 		// the user starting a *new* checklist, not something they asked to see —
@@ -977,7 +1056,7 @@ export class SessionManager {
 				{ outputFile },
 			);
 		} else {
-			const suffix = reason === 'stopped' ? ' (stopped early)' : '';
+			const suffix = (reason === 'stopped' ? ' (stopped early)' : '') + (targetResult && `, ${targetResult}`);
 			this.notify(
 				`✅ "${session.title}" finished in ${formatDuration(totalMs)}${suffix} — click to open results`,
 				{

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildSidebar } from './sidebar-model';
 import type { ActiveRun } from '../session-manager';
 
-const OPTS = { checklistTag: '#checklist', timedTag: '#timed', showCompleted: true };
+const OPTS = { checklistTag: '#checklist', timedTag: '#timed', targetTag: '#target', showCompleted: true };
 
 describe('buildSidebar', () => {
 	it('sorts checklists by note name, and leaves out notes without one', () => {
@@ -28,6 +28,15 @@ describe('buildSidebar', () => {
 			{ line: 1, text: 'A1', checked: true, time: null, live: false },
 			{ line: 2, text: 'A2', checked: false, time: null, live: false },
 		]);
+	});
+
+	it('says why a target time does nothing', () => {
+		const content = '#timed #target/15 A\n- [ ] A\n\n#checklist #target/15m B\n- [ ] B\n\n#timed #target/15m C\n- [ ] C\n';
+		const checklists = buildSidebar([{ path: 'a.md', title: 'Alpha', content }], OPTS, null, 0);
+		assert.deepEqual(
+			checklists.map((c) => c.targetProblem),
+			["Can't read #target/15, write it like #target/15m", '#target/15m only works together with #timed', null],
+		);
 	});
 
 	it('puts the checklist of the run in progress first and marks it', () => {

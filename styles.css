@@ -276,6 +276,14 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Under the title, also when the checklist is collapsed. */
+.checklist-timer-target-problem {
+	padding: 0 var(--size-4-2) var(--size-4-2);
+	font-size: var(--font-ui-small);
+	color: var(--text-warning);
+	overflow-wrap: anywhere;
+}
+
 .checklist-timer-list {
 	display: flex;
 	flex-direction: column;

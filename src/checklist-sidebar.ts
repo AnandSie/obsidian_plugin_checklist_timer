@@ -204,6 +204,7 @@ export class ChecklistSidebarView extends ItemView {
 			{
 				checklistTag: settings.checklistTag,
 				timedTag: settings.timedTag,
+				targetTag: settings.targetTag,
 				showCompleted,
 			},
 			this.host.sessionManager.getActiveRun(),
@@ -367,6 +368,11 @@ export class ChecklistSidebarView extends ItemView {
 		heading.createSpan({ cls: 'checklist-timer-checklist-name', text: checklist.name });
 		const open = checklist.steps.filter((step) => !step.checked).length;
 		heading.createSpan({ cls: 'checklist-timer-checklist-count', text: String(open) });
+
+		// Here rather than as a notice, which would pop up while the tag is typed.
+		if (checklist.targetProblem) {
+			el.createDiv({ cls: 'checklist-timer-target-problem', text: `⚠ ${checklist.targetProblem}` });
+		}
 
 		// Steps of a collapsed checklist are drawn but hidden, so opening it is
 		// instant and doesn't redraw the sidebar.

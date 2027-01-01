@@ -70,6 +70,15 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 				},
 			},
 			{
+				name: 'Target time tag',
+				desc: 'On the line right above a timed checklist, this tag with a time after it sets how long a run should take at most, like #target/15m or #target/1h30m.',
+				control: {
+					type: 'text',
+					key: 'targetTag',
+					placeholder: DEFAULT_SETTINGS.targetTag,
+				},
+			},
+			{
 				name: 'Auto-switch between checklists',
 				desc: 'If you start a new timed checklist while another is still running, automatically stop the first (saving what it had timed so far) and start the new one. Turn this off to block the new checklist instead, leaving the first one running.',
 				control: {
@@ -182,6 +191,9 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 			case 'startTag':
 				this.plugin.settings.startTag = (value as string).trim() || DEFAULT_SETTINGS.startTag;
 				break;
+			case 'targetTag':
+				this.plugin.settings.targetTag = (value as string).trim() || DEFAULT_SETTINGS.targetTag;
+				break;
 			case 'autoSwitchSessions':
 				this.plugin.settings.autoSwitchSessions = value as boolean;
 				break;
@@ -293,6 +305,21 @@ export class ChecklistTimerSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.startTag)
 					.onChange(async (value) => {
 						this.plugin.settings.startTag = value.trim() || DEFAULT_SETTINGS.startTag;
+						await this.plugin.saveSettings();
+					}),
+			);
+
+		new Setting(containerEl)
+			.setName('Target time tag')
+			.setDesc(
+				'On the line right above a timed checklist, this tag with a time after it sets how long a run should take at most, like #target/15m or #target/1h30m.',
+			)
+			.addText((text) =>
+				text
+					.setPlaceholder(DEFAULT_SETTINGS.targetTag)
+					.setValue(this.plugin.settings.targetTag)
+					.onChange(async (value) => {
+						this.plugin.settings.targetTag = value.trim() || DEFAULT_SETTINGS.targetTag;
 						await this.plugin.saveSettings();
 					}),
 			);

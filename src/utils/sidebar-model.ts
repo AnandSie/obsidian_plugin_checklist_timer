@@ -1,6 +1,7 @@
 import type { ActiveRun } from '../session-manager';
 import { checklistName, findNamedChecklists } from './checklist-name';
 import { formatStepTime } from './format';
+import { targetProblem } from './target-time';
 
 // What the checklist sidebar shows, worked out without Obsidian so it can be
 // unit tested; ChecklistSidebarView only draws it. See
@@ -32,6 +33,8 @@ export interface SidebarChecklist {
 	listName: string;
 	timed: boolean;
 	startLine: number;
+	// Why its target time does nothing, if it has one that doesn't.
+	targetProblem: string | null;
 	// This checklist is the one being timed; it comes first.
 	hasRun: boolean;
 	steps: SidebarStep[];
@@ -40,6 +43,7 @@ export interface SidebarChecklist {
 export interface SidebarOptions {
 	checklistTag: string;
 	timedTag: string;
+	targetTag: string;
 	// When false, a checklist whose steps are all checked is left out (unless
 	// it holds the run in progress).
 	showCompleted: boolean;
@@ -56,7 +60,7 @@ export function buildSidebar(
 		// Named before completed ones are left out, so "List 2" stays "List 2"
 		// when the first list is done.
 		const found = findNamedChecklists(note.content, options.checklistTag, options.timedTag);
-		for (const { block, timed, listName } of found) {
+		for (const { block, timed, listName, tagLine } of found) {
 			const runHere = run?.filePath === note.path && run.blockStartLine === block.startLine ? run : null;
 			const completed = block.items.every((item) => item.checked);
 			if (completed && !options.showCompleted && !runHere) continue;
@@ -67,6 +71,7 @@ export function buildSidebar(
 				listName,
 				timed,
 				startLine: block.startLine,
+				targetProblem: targetProblem(tagLine, timed, options),
 				hasRun: runHere !== null,
 				steps: block.items.map((item, index) => ({
 					line: item.line,

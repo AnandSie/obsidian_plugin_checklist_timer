@@ -179,6 +179,40 @@ say it can't follow changes rather than suggesting it can.
 Rejected: stopping the run on any change (a typo fix would end it), and
 following steps by identity (see `BACKLOG.md`), which would make this a feature.
 
+## Target time
+
+A timed checklist can have a target time: how long a run should take at most,
+written as `#target/15m` on the line above it. It answers "did I finish my
+startup within 15 minutes?", which the step times alone don't.
+
+- It is a target, not a timebox: the run goes on past it. Ending the run would
+  lose the times of the remaining steps, which show why it ran over.
+- It covers the whole run, not single steps. Targets per step were rejected:
+  they take upkeep, and the slowest-first list already points at the step that
+  is the problem.
+- It is a tag of its own, not a part of the timed tag (`#Timed/15m`): explicit
+  over implicit, and a nested timed tag stays free for a checklist's kind (see
+  `BACKLOG.md`). Plain text (`(15m)`) was rejected because it would become part
+  of the checklist's name.
+- The unit is required. `#target/15` isn't taken as minutes but reported, as is
+  a target on a checklist that isn't timed: whoever writes the tag is trying
+  something, so doing nothing silently would be wrong. The report comes as a
+  notice when the run starts and as a line under the title in the sidebar, never
+  as a notice while typing. The run is still timed.
+- Pauses don't count, so the time compared with the target is the run's total.
+  Both are compared in whole seconds, as the run note shows them, and exactly
+  the target is met.
+- Only a completed run can meet its target. Going past it is a miss however the
+  run ends; stopping before it is no result, since it says nothing about whether
+  the target would have been met. Counting no stopped run at all was rejected:
+  the worst days would drop out. A stopped run counts the step it was stopped in
+  too, though that time isn't recorded: giving up after 20 minutes is a miss,
+  also when the last check-off was at 12.
+- Passing the target gives one short notice, which follows the step notices
+  setting. No sound, and no warning beforehand.
+- The run keeps the target it started with. Changing it during the run gives the
+  same kind of warning as renaming the checklist.
+
 ## Output / data storage
 
 The plugin writes to a note in the vault incrementally, one item at a time,
@@ -253,29 +287,34 @@ rather than batching everything until the end:
 - The run note carries Obsidian properties (YAML frontmatter), shaped so
   Dataview can query runs without DataviewJS: `start`, `end`, `status`,
   `source`, `list_name`, `total`, `total_minutes`, `longest`, `longest_minutes`,
-  `longest_item`. `status` is `running` from creation, then becomes `completed`
-  (last step checked off) or `stopped` (manual stop, a reset, or auto-switch to
-  another checklist); an abandoned run stays `running`. `source` is a quoted
-  `[[wikilink]]` to the checklist note, replacing the old `Source:` line in the
-  body. `list_name` is the checklist's list name, because `source` can't tell
-  apart checklists that share a note; it is empty for an unnamed checklist alone
-  in its note. `*_minutes` are plain numbers of minutes rounded to 0.1 (whole
-  minutes write as `18`), so DQL can do arithmetic without DataviewJS.
-  `longest_item` is the slowest step's text, always a double-quoted YAML string;
-  on a tie it names the step checked off first. `start` is written the moment
-  the note is created (on the first timed item), since the session's actual
-  start time is already known by then; `source` is also written once, then.
-  Every other key is declared at that same moment, so the Properties panel shows
-  a consistent shape from the note's first line onward. The **summary
-  properties** (`total`, `total_minutes`, `longest`, `longest_minutes`,
-  `longest_item`) follow `updateSummaryEachStep`: with it on they hold the
-  values for the steps checked off so far, rewritten after each check-off; with
-  it off they stay empty until the run ends. `end` and `status` change only when
-  the run ends, whatever the setting: an `end` on an unfinished run would make
-  it read as finished, and an abandoned run's `end` can be worked out as
-  `start + total`. An abandoned run therefore reads as `status: running` with an
-  empty `end`. With the setting on, abandoned runs carry partial totals, so a
-  Dataview query that sums or averages runs should filter on `status` (e.g.
+  `longest_item`, `target`, `target_minutes`, `target_met`. `status` is
+  `running` from creation, then becomes `completed` (last step checked off) or
+  `stopped` (manual stop, a reset, or auto-switch to another checklist); an
+  abandoned run stays `running`. `source` is a quoted `[[wikilink]]` to the
+  checklist note, replacing the old `Source:` line in the body. `list_name` is
+  the checklist's list name, because `source` can't tell apart checklists that
+  share a note; it is empty for an unnamed checklist alone in its note.
+  `*_minutes` are plain numbers of minutes rounded to 0.1 (whole minutes write
+  as `18`), so DQL can do arithmetic without DataviewJS. `longest_item` is the
+  slowest step's text, always a double-quoted YAML string; on a tie it names the
+  step checked off first. `target` and `target_minutes` are written at creation
+  and stay empty without a target. `target_met` is `true`, `false`, or empty
+  when there is no result (see "Target time"). A miss is written at the first
+  check-off past the target, if `updateSummaryEachStep` is on, so an abandoned
+  run has it too; everything else waits for the end of the run. `start` is
+  written the moment the note is created (on the first timed item), since the
+  session's actual start time is already known by then; `source` is also written
+  once, then. Every other key is declared at that same moment, so the Properties
+  panel shows a consistent shape from the note's first line onward. The
+  **summary properties** (`total`, `total_minutes`, `longest`,
+  `longest_minutes`, `longest_item`) follow `updateSummaryEachStep`: with it on
+  they hold the values for the steps checked off so far, rewritten after each
+  check-off; with it off they stay empty until the run ends. `end` and `status`
+  change only when the run ends, whatever the setting: an `end` on an unfinished
+  run would make it read as finished, and an abandoned run's `end` can be worked
+  out as `start + total`. An abandoned run therefore reads as `status: running`
+  with an empty `end`. With the setting on, abandoned runs carry partial totals,
+  so a Dataview query that sums or averages runs should filter on `status` (e.g.
   `WHERE status = "completed"`). The properties are filled in via simple
   line-anchored string replacement in the same write as the summary — no YAML
   parser involved, consistent with how the rest of this file is built. The
