@@ -167,6 +167,11 @@ export interface ActiveRun {
 	// When the current step started building up time (lastEventTime).
 	currentStartTime: number;
 	pausedAt: number | null;
+	startIndex: number;
+	target: TargetTime | null;
+	// When the run would have started had it never been paused, so the time it
+	// has been going is the time since then.
+	activeSince: number;
 }
 
 // How Obsidian and the file system refuse a name that's in use. Anchored, since
@@ -258,6 +263,9 @@ export class SessionManager {
 			currentIndex: currentIndex === -1 ? null : currentIndex,
 			currentStartTime: session.lastEventTime,
 			pausedAt: session.pausedAt,
+			startIndex: session.startIndex,
+			target: session.target,
+			activeSince: session.startTime + session.pausedMs,
 		};
 	}
 

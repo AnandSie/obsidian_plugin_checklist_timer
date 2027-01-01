@@ -210,6 +210,20 @@ startup within 15 minutes?", which the step times alone don't.
   also when the last check-off was at 12.
 - Passing the target gives one short notice, which follows the step notices
   setting. No sound, and no warning beforehand.
+- The run card counts down ("10:48 left"), since time left motivates more than
+  time used. Its bar is the time left too, and empties from the left, so it
+  doesn't read as progress. Steps are only a number there ("3 of 8"), and the
+  current step's own time is left to the list and the status bar: two clocks and
+  two bars in one card are hard to tell apart. Without a target the card stays
+  as it was. Tried and rejected in a prototype: a percentage, a ring, one bar
+  with a marker for the time, a dot per step, and saying "2 steps behind".
+- The countdown is in the accent colour while on pace, in the warning colour
+  when behind, and in the error colour once over ("02:10 over"). Behind means
+  the current step should have been finished by now if every step took equally
+  long. That is off for a checklist with one big step; using times from earlier
+  runs was rejected, as it means reading old run notes.
+- The target shows next to the checklist's title, so it's known before the start
+  and confirms that the tag was read.
 - The run keeps the target it started with. Changing it during the run gives the
   same kind of warning as renaming the checklist.
 

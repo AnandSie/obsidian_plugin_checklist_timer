@@ -2406,6 +2406,16 @@ describe('SessionManager — target time', () => {
 		assert.equal(property('target_met'), '');
 	});
 
+	it('gives the sidebar the target and a start time without the pauses', async () => {
+		const { manager } = await start();
+		clock.advance(MIN);
+		manager.pauseSession();
+		clock.advance(2 * MIN);
+		manager.resumeSession();
+		const run = manager.getActiveRun();
+		assert.deepEqual([run?.target, run?.activeSince], [{ ms: 15 * MIN, label: '15m' }, 2 * MIN]);
+	});
+
 	it('says once that the target has passed, as a routine notice', async () => {
 		const { manager, notices, noticeOptions } = await start();
 		const passed = () => notices.filter((n) => n.includes('target passed'));
@@ -2528,6 +2538,9 @@ describe('SessionManager — getActiveRun (for the checklist sidebar)', () => {
 			currentIndex: 2,
 			currentStartTime: 5_000,
 			pausedAt: null,
+			startIndex: 0,
+			target: null,
+			activeSince: 0,
 		});
 	});
 

@@ -43,7 +43,8 @@ export function targetProblem(tagLine: string, timed: boolean, tags: { targetTag
 
 // Compared in whole seconds, rounded as in the run note, so a note never shows
 // the same total and target next to a miss.
-function secondsOver(activeMs: number, target: TargetTime): number {
+// Negative while there is time left.
+export function secondsOver(activeMs: number, target: TargetTime): number {
 	return Math.round(activeMs / 1000) - target.ms / 1000;
 }
 

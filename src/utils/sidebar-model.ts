@@ -1,7 +1,7 @@
 import type { ActiveRun } from '../session-manager';
 import { checklistName, findNamedChecklists } from './checklist-name';
 import { formatStepTime } from './format';
-import { targetProblem } from './target-time';
+import { parseTarget, secondsOver, targetProblem } from './target-time';
 
 // What the checklist sidebar shows, worked out without Obsidian so it can be
 // unit tested; ChecklistSidebarView only draws it. See
@@ -33,6 +33,8 @@ export interface SidebarChecklist {
 	listName: string;
 	timed: boolean;
 	startLine: number;
+	// Its target time as written ("15m"), or null without one that works.
+	target: string | null;
 	// Why its target time does nothing, if it has one that doesn't.
 	targetProblem: string | null;
 	// This checklist is the one being timed; it comes first.
@@ -71,6 +73,7 @@ export function buildSidebar(
 				listName,
 				timed,
 				startLine: block.startLine,
+				target: (timed && parseTarget(tagLine, options.targetTag).time?.label) || null,
 				targetProblem: targetProblem(tagLine, timed, options),
 				hasRun: runHere !== null,
 				steps: block.items.map((item, index) => ({
@@ -91,6 +94,33 @@ export function buildSidebar(
 			);
 		})
 		.map(({ noteName: _noteName, ...checklist }) => checklist);
+}
+
+// How the run is doing against its target time, for the run card.
+export interface RunTarget {
+	// "10:48 left", or "02:10 over".
+	countdown: string;
+	// Part of the target that is left, from 1 down to 0.
+	left: number;
+	pace: 'on-pace' | 'behind' | 'over';
+}
+
+export function runTarget(run: ActiveRun, steps: readonly { checked: boolean }[], now: number): RunTarget | null {
+	if (!run.target) return null;
+	const activeMs = (run.pausedAt ?? now) - run.activeSince;
+	const over = secondsOver(activeMs, run.target);
+	if (over > 0) return { countdown: `${formatStepTime(over * 1000)} over`, left: 0, pace: 'over' };
+	// Behind: the current step should have been finished by now, if every timed
+	// step took equally long. Counting that step in keeps a run from being
+	// behind just for being halfway through it.
+	const timed = steps.slice(run.startIndex + 1);
+	const due = (timed.filter((step) => step.checked).length + 1) / timed.length;
+	const used = Math.min(1, Math.max(0, activeMs / run.target.ms));
+	return {
+		countdown: `${formatStepTime(-over * 1000)} left`,
+		left: 1 - used,
+		pace: timed.length > 0 && used > due ? 'behind' : 'on-pace',
+	};
 }
 
 function stepTime(

@@ -126,6 +126,11 @@ from checking off the first item until the last one, without pauses. A notice
 tells you when you pass it. The run goes on, so you still see where the time
 went.
 
+During the run, the card at the top of the sidebar counts down. The bar is the
+time you have left. It changes colour when you fall behind, which is when you
+should already have finished the current step if every step took equally long,
+and again once you're over.
+
 When you finish, the notice and the run note say whether you met the target.
 Finishing in exactly the target time counts. Stopping early before the target
 gives no result; stopping after it is a miss. To see how often you make it, see
